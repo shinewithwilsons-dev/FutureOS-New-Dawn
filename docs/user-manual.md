@@ -384,7 +384,7 @@ Future Link only works on your local network. To stop it, choose the device and 
 
 Future Shield is on from the first start.
 
-- **Real-time protection:** files are checked as they arrive, for example downloads, USB sticks and email attachments. A dangerous file is blocked straight away.
+- **Real-time protection:** files in your home folder are checked as they're opened, for example downloads and email attachments. A dangerous file is blocked straight away. Files on USB sticks aren't checked as they open in 0.6.7: scan a stick with Future Shield before using it.
 - **Vault:**
   - Dangerous files are moved here, scrambled so they can't run.
   - You can delete them, or restore one if you're sure it's safe.
