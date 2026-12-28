@@ -51,7 +51,7 @@ Everything runs on your own PC. Nothing is sent to an online account unless you 
 |---|---|---|
 | Processor | 64-bit Intel or AMD, 2 cores | 4 cores or more |
 | Memory (RAM) | 4 GB | 6 GB or more for the offline AI, 8 GB for the best experience |
-| Disk | 64 GB | 128 GB SSD or larger |
+| Disk | 40 GB (the system takes about 17 GB) | 128 GB SSD or larger |
 | Graphics | Any that works with Linux | Intel or AMD graphics work best out of the box |
 | To install | A USB stick of 8 GB or more | |
 
