@@ -43,6 +43,9 @@ for f in /usr/share/applications/calamares-install-debian.desktop /usr/share/app
   sed -i '/^Name=/a Name[es]=Instalar FutureOS New Dawn\nName[fr]=Installer FutureOS New Dawn\nName[de]=FutureOS New Dawn installieren\nName[pl]=Zainstaluj FutureOS New Dawn\nName[ar]=تثبيت FutureOS New Dawn' "$f"
   grep -q '^Name\[ar\]=' "$f"
 done
+# The icon on the live desktop: Debian's helper runs before the folder of the chosen language exists and trips over spaces in its name
+A=/etc/xdg/autostart/calamares-desktop-icon.desktop
+sed -i 's#^Exec=.*#Exec=/usr/libexec/future-install-icon#' "$A"; grep -qx 'Exec=/usr/libexec/future-install-icon' "$A"; [ -x /usr/libexec/future-install-icon ]
 # The installer also needs: Btrfs tools, cryptsetup in the installed system
 dpkg -s btrfs-progs cryptsetup cryptsetup-initramfs >/dev/null
 # Snapper later uses /.snapshots; nothing else to set up here.

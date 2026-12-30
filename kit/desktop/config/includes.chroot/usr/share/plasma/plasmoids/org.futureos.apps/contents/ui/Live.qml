@@ -6,6 +6,7 @@ import org.kde.taskmanager as TaskManager
 
 PipeWire.PipeWireSourceItem {
     required property string windowId
+    allowDmaBuf: false          // without a graphics driver the shared pictures arrive slanted unless the width divides by 16
     nodeId: film.nodeId
     TaskManager.ScreencastingRequest { id: film; uuid: windowId }
 }

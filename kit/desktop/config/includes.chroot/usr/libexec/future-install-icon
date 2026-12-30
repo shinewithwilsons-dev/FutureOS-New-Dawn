@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# Puts the "Install" icon on the live desktop, whatever the desktop folder is called in this language.
+from=/usr/share/applications/calamares-install-debian.desktop
+[ -f "$from" ] || exit 0
+xdg-user-dirs-update                       # makes the folders if nothing has yet; harmless if they exist
+to=$(xdg-user-dir DESKTOP)
+[ -n "$to" ] && [ "$to" != "$HOME" ] || to=$HOME/Desktop
+mkdir -p "$to"
+cp "$from" "$to/" && chmod +x "$to/${from##*/}"
