@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: © 2026 Toparma Ltd
 "use strict";
 // The blocking rule sends dangerous pages here; the background worker remembers which site it was.
 (async () => {

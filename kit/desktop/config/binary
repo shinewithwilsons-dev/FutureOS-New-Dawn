@@ -71,13 +71,13 @@ LB_HDD_SIZE="auto"
 LB_HDD_PARTITION_START=""
 
 # Set iso author
-LB_ISO_APPLICATION="Future OS"
+LB_ISO_APPLICATION="FutureOS New Dawn"
 
 # Set iso preparer
 LB_ISO_PREPARER="live-build @LB_VERSION@; https://salsa.debian.org/live-team/live-build"
 
 # Set iso publisher
-LB_ISO_PUBLISHER="Future OS Project"
+LB_ISO_PUBLISHER="Toparma Ltd"
 
 # Set iso volume (max 32 chars)
 LB_ISO_VOLUME="FutureOS"

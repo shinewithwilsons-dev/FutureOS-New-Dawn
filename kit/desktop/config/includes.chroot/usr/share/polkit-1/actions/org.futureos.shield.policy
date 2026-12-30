@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
-  <vendor>Future OS</vendor>
+  <vendor>Toparma Ltd</vendor>
   <action id="org.futureos.shield.manage">
     <description>Remove threats and manage the Future Shield vault</description>
     <message>Future Shield needs your password to move threats into the vault, restore or delete them, or run a system check.</message>

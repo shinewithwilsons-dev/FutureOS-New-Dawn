@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Photo smart tools: select subject, quick selection, spot healing, healing brush, content-aware fill.
 
 Uses OpenCV (GrabCut, inpainting, contours) when it is installed, with plainer numpy fallbacks so the editor still

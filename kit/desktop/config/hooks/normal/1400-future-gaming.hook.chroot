@@ -1,5 +1,6 @@
 #!/bin/sh
-# Future OS 0.5: gaming ready. 32-bit graphics, Vulkan, GameMode and controllers are in the image.
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.5: gaming ready. 32-bit graphics, Vulkan, GameMode and controllers are in the image.
 # Steam itself is not: Valve requires each user to accept its licence, so "Get Steam" installs it on first use.
 set -e
 dpkg --print-foreign-architectures | grep -qx i386 || { dpkg --add-architecture i386; apt-get update; }
@@ -73,7 +74,7 @@ Name=Get Steam
 GenericName=Games store
 Comment=Install and open Steam (Windows games run through Proton)
 Exec=future-get-steam
-Icon=applications-games
+Icon=future-get-games
 Categories=Game;
 Keywords=steam;games;proton;gaming;
 DESK
@@ -83,8 +84,8 @@ cat > /usr/share/applications/future-gaming.desktop <<'DESK'
 Type=Application
 Name=Enable gaming
 Comment=Turn on the system settings some big games need
-Exec=sh -c "pkexec /usr/local/bin/future-gaming enable && notify-send 'Future OS' 'Gaming tweaks are on.'"
-Icon=input-gaming
+Exec=sh -c "pkexec /usr/local/bin/future-gaming enable && notify-send 'FutureOS New Dawn' 'Gaming tweaks are on.'"
+Icon=future-gaming
 Categories=Game;Settings;
 DESK
 

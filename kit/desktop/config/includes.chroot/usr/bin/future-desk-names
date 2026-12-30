@@ -1,0 +1,51 @@
+#!/usr/bin/python3
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+"""Future Glass: a small dark glass plate behind the names of desktop icons, so they read on any wallpaper.
+
+KDE's desktop draws the names itself and has no setting for this, so one rectangle is added to its file.
+Safe to run again and again; an update of KDE brings its own file back and this puts the plate in once more.
+If KDE has changed the file so much that the place can't be found, nothing is touched."""
+import os
+import sys
+from pathlib import Path
+
+FILE = Path(sys.argv[1] if len(sys.argv) > 1 else
+            "/usr/share/plasma/plasmoids/org.kde.desktopcontainment/contents/ui/FolderItemDelegate.qml")
+MARK = "// Future Glass: plate behind the name"
+SPOT = "                PlasmaExtras.ShadowedLabel {\n                    id: label\n"
+PLATE = f"""                Rectangle {{ {MARK}
+                    z: 1
+                    visible: label.visible && label.renderShadow && label.text !== ""
+                    anchors.centerIn: label
+                    width: Math.min(label.width + 6, Math.ceil(label.contentWidth) + 14)
+                    height: Math.ceil(label.contentHeight) + 4
+                    radius: Math.min(9, height / 2)
+                    color: "#9e141a2c"
+                    border.width: 1
+                    border.color: "#40ffffff"
+                    opacity: label.opacity
+                }}
+
+"""
+
+
+def main() -> int:
+    try:
+        text = FILE.read_text(encoding="utf-8")
+    except OSError as e:
+        print("future-desk-names:", e, file=sys.stderr)
+        return 1
+    if MARK in text:
+        return 0
+    if text.count(SPOT) != 1:
+        print("future-desk-names: KDE's file has changed; left alone", file=sys.stderr)
+        return 1
+    new = FILE.with_name("." + FILE.name)
+    new.write_text(text.replace(SPOT, PLATE + SPOT), encoding="utf-8")
+    new.chmod(0o644)
+    os.replace(new, FILE)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

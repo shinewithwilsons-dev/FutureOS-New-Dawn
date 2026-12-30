@@ -1,5 +1,6 @@
 #!/bin/sh
-# Give every person on this PC the Future OS sunrise picture on the login screen,
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# Give every person on this PC the FutureOS New Dawn sunrise picture on the login screen,
 # unless they already chose one. The login screen cannot read ~/.face.icon because
 # home folders are private (0700), so the picture goes to AccountsService.
 set -u

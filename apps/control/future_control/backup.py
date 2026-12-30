@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Backup: copies of your home folder on a USB drive (or any folder), kept as dated snapshots.
 
 Each backup is a full-looking folder, but files that did not change are hard links to the previous backup,

@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Design model: screens (artboards) of shapes, text and pictures, reusable components, and
 clickable prototype links between screens.
 
@@ -18,6 +19,8 @@ from pathlib import Path
 from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import (QBrush, QColor, QFont, QImage, QLinearGradient, QPageSize, QPainter, QPainterPath,
                            QPdfWriter, QPen, QTextOption)
+from future_lang import tr as tr_
+from future_lang import tr as tr_
 
 MIME = "application/x-future-mydesign"
 KINDS = ["rect", "ellipse", "text", "line", "image", "instance"]
@@ -176,7 +179,7 @@ class Design:
     # ---------------------------------------------------------------- elements
     def add(self, s: Screen, kind: str, **kw) -> Element:
         if kind not in KINDS:
-            raise DesignError(f"Unknown element {kind}")
+            raise DesignError(tr_("Unknown element {kind}", kind=kind))
         e = Element(kind, **kw)
         if not e.name:
             n = sum(1 for o in s.elements if o.kind == kind) + 1
@@ -197,7 +200,7 @@ class Design:
         data = Path(path).read_bytes()
         img = QImage()
         if not img.loadFromData(data):
-            raise DesignError(f"{Path(path).name} isn't a picture Future Design can read.")
+            raise DesignError(tr_("{path_name} isn't a picture Future Design can read.", path_name=Path(path).name))
         key = _id() + Path(path).suffix.lower()
         self.media[key] = data
         return key
@@ -212,9 +215,9 @@ class Design:
     def make_component(self, s: Screen, elements: list[Element], name: str = "") -> tuple[Screen, Element]:
         """Turn elements into a component and put an instance of it where they were."""
         if not elements:
-            raise DesignError("Select something first.")
+            raise DesignError(tr_("Select something first."))
         if any(e.kind == "instance" and self._uses(e.component, s.id) for e in elements):
-            raise DesignError("A component can't contain itself.")
+            raise DesignError(tr_("A component can't contain itself."))
         box = elements[0].rect()
         for e in elements[1:]:
             box = box.united(e.rect())
@@ -415,7 +418,7 @@ class Design:
     def export_png(self, s: Screen, path: str | Path, scale: float = 1.0) -> Path:
         path = Path(path)
         if not self.render(s, scale).save(str(path), "PNG"):
-            raise DesignError(f"Couldn't write {path.name}")
+            raise DesignError(tr_("Couldn't write {name}", name=path.name))
         return path
 
     def export_svg(self, s: Screen, path: str | Path) -> Path:
@@ -427,7 +430,7 @@ class Design:
         gen.setViewBox(QRectF(0, 0, s.w, s.h))
         gen.setResolution(96)                         # 1 design px = 1 CSS px
         gen.setTitle(s.name)
-        gen.setDescription("Made with Future Design")
+        gen.setDescription(tr_("Made with Future Design"))
         p = QPainter(gen)
         p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
         self.paint_screen(p, s)
@@ -439,9 +442,9 @@ class Design:
         path = Path(path)
         screens = screens or self.screens_only()
         if not screens:
-            raise DesignError("There are no screens to export.")
+            raise DesignError(tr_("There are no screens to export."))
         w = QPdfWriter(str(path))
-        w.setTitle("Future Design")
+        w.setTitle(tr_("Future Design"))
         w.setCreator("Future Design")
         w.setResolution(96)
 
@@ -479,7 +482,7 @@ class Design:
     @classmethod
     def from_json(cls, d: dict) -> "Design":
         if d.get("format") != "mydesign":
-            raise DesignError("This isn't a Future Design document.")
+            raise DesignError(tr_("This isn't a Future Design document."))
         dz = cls()
         sf, ef = set(Screen.__dataclass_fields__), set(Element.__dataclass_fields__)
         for sd in d.get("screens", []):
@@ -517,15 +520,15 @@ class Design:
         try:
             z = zipfile.ZipFile(path)
         except (zipfile.BadZipFile, OSError) as e:
-            raise DesignError(f"{path.name} isn't a Future Design file ({e}).") from e
+            raise DesignError(tr_("{name} isn't a Future Design file ({x}).", name=path.name, x=e)) from e
         with z:
             names = set(z.namelist())
             if "mimetype" not in names or z.read("mimetype").decode(errors="replace").strip() != MIME:
-                raise DesignError(f"{path.name} isn't a Future Design file.")
+                raise DesignError(tr_("{name} isn't a Future Design file.", name=path.name))
             try:
                 d = cls.from_json(json.loads(z.read("design.json")))
             except (KeyError, ValueError, TypeError) as e:
-                raise DesignError(f"{path.name} is damaged ({e}).") from e
+                raise DesignError(tr_("{name} is damaged ({x}).", name=path.name, x=e)) from e
             for n in names:
                 if n.startswith("media/") and "/" not in n[6:] and ".." not in n:
                     d.media[n[6:]] = z.read(n)

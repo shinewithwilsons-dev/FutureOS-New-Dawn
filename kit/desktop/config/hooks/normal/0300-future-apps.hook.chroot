@@ -1,7 +1,10 @@
 #!/bin/sh
-# Install Future OS's own apps (Future Archive, Future Shield) into one shared environment.
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# Install FutureOS New Dawn's own apps (Future Archive, Future Shield) into one shared environment.
 set -e
 python3 -m venv /opt/future-apps/venv
+# 0.7.1: words in the person's language, shared by every app (a copy, so it also works where only this folder can be seen)
+install -m 644 /opt/future-lang/future_lang.py /opt/future-lang/future_bar.py "$(/opt/future-apps/venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/"
 /opt/future-apps/venv/bin/pip install --no-cache-dir "/opt/future-archive[gui]" /opt/future-shield
 for app in future-archive future-archive-gui future-shield; do
   ln -sf /opt/future-apps/venv/bin/$app /usr/local/bin/$app

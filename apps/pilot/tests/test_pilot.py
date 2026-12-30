@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 import io
 import json
 

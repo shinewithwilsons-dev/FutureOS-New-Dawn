@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+[Unit]
+Description=Fan speeds chosen in FutureOS New Dawn
+ConditionPathExists=/etc/future-fan/fans.conf
+After=systemd-modules-load.service
+StartLimitIntervalSec=120
+StartLimitBurst=4
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/local/bin/future-fan daemon
+# Runs however the service ended, a crash or a hang included: puts every fan back on the PC's own control
+ExecStopPost=/usr/local/bin/future-fan release
+WatchdogSec=20
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+RuntimeDirectory=future-fan
+RuntimeDirectoryPreserve=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

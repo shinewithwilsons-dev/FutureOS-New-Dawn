@@ -1,5 +1,6 @@
 #!/bin/sh
-# Future OS 0.5: faster start-up (measured in the 0.4 boot test).
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.5: faster start-up (measured in the 0.4 boot test).
 set -e
 # ldconfig.service rebuilt the library cache on every boot (35.9 s): mark /etc and /var as up to date.
 touch /etc/.updated /var/.updated
@@ -9,7 +10,7 @@ systemctl disable exim4.service 2>/dev/null || true
 cat > /etc/xdg/autostart/future-accessibility.desktop <<'DESK'
 [Desktop Entry]
 Type=Application
-Name=Future OS accessibility bus
+Name=FutureOS New Dawn accessibility bus
 Exec=busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true
 X-KDE-autostart-phase=0
 NoDisplay=true

@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 [Unit]
-Description=Future OS: turn on system snapshots (snapper) on the first start after installing
+Description=FutureOS New Dawn: turn on system snapshots (snapper) on the first start after installing
 # Only on an installed Btrfs system, once. The live USB has no snapper config to make.
 ConditionKernelCommandLine=!boot=live
 ConditionPathExists=!/etc/snapper/configs/root

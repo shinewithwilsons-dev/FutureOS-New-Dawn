@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+[Unit]
+Description=Future Glass: put the icons of newly installed apps on glass tiles
+
+[Service]
+Type=oneshot
+# wait for the installer to finish writing the app's own icon
+ExecStartPre=/bin/sleep 20
+ExecStart=/usr/bin/future-icon-tiles
+# an update of KDE takes the plates behind desktop names away again
+ExecStartPost=-/usr/bin/future-desk-names
+Nice=15
+ProtectHome=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes

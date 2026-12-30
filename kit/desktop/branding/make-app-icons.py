@@ -1,4 +1,5 @@
-"""Future OS 0.4 app icons (256 px): one family, three distinct symbols on the Future OS navy tile."""
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+"""FutureOS New Dawn 0.4 app icons (256 px): one family, three distinct symbols on the FutureOS New Dawn navy tile."""
 import math, os, sys
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QPointF, QRectF, Qt

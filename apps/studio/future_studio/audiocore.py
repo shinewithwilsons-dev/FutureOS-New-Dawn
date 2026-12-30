@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Sound engine: audio as float32 numpy arrays (frames x 2), effects, and the multitrack session.
 
 Decoding and encoding go through ffmpeg (already in the Future Studio package list), so every format ffmpeg reads
@@ -17,6 +18,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
+from future_lang import tr
 
 RATE = 48000
 MIME = "application/x-future-mysound"
@@ -50,10 +52,10 @@ def decode(path: str | Path, rate: int = RATE) -> np.ndarray:
                         "-ar", str(rate), "-"], capture_output=True)
     if r.returncode != 0:
         msg = r.stderr.decode(errors="replace").strip().splitlines()
-        raise AudioError(f"Couldn't open {Path(path).name}: {msg[-1] if msg else 'unknown error'}")
+        raise AudioError(tr("Couldn't open {path_name}: {x}", path_name=Path(path).name, x=msg[-1] if msg else 'unknown error'))
     data = np.frombuffer(r.stdout, dtype=np.float32)
     if data.size == 0:
-        raise AudioError(f"{Path(path).name} has no sound in it.")
+        raise AudioError(tr("{path_name} has no sound in it.", path_name=Path(path).name))
     return data[: data.size // 2 * 2].reshape(-1, 2).copy()
 
 
@@ -62,7 +64,7 @@ def encode(data: np.ndarray, path: str | Path, rate: int = RATE, extra: list[str
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix not in EXPORT_FORMATS:
-        raise AudioError(f"Can't save {suffix or 'files without a type'}; use one of "
+        raise AudioError(tr("Can't save {x}; use one of ", x=suffix or 'files without a type')
                          + ", ".join(EXPORT_FORMATS) + ".")
     args = extra if extra is not None else EXPORT_FORMATS[suffix][1]
     tmp = path.with_name(path.stem + ".part" + suffix)
@@ -72,7 +74,7 @@ def encode(data: np.ndarray, path: str | Path, rate: int = RATE, extra: list[str
     if r.returncode != 0:
         tmp.unlink(missing_ok=True)
         msg = r.stderr.decode(errors="replace").strip().splitlines()
-        raise AudioError(f"Couldn't save {path.name}: {msg[-1] if msg else 'unknown error'}")
+        raise AudioError(tr("Couldn't save {name}: {x}", name=path.name, x=msg[-1] if msg else 'unknown error'))
     tmp.replace(path)
     return path
 
@@ -83,7 +85,7 @@ def ffmpeg_filter(data: np.ndarray, flt: str, rate: int = RATE) -> np.ndarray:
     r = subprocess.run([_ffmpeg(), "-v", "error", "-nostdin", "-f", "f32le", "-ac", "2", "-ar", str(rate), "-i", "-",
                         "-af", flt, "-f", "f32le", "-ac", "2", "-ar", str(rate), "-"], input=pcm, capture_output=True)
     if r.returncode != 0:
-        raise AudioError(r.stderr.decode(errors="replace").strip() or "The effect failed.")
+        raise AudioError(r.stderr.decode(errors="replace").strip() or tr("The effect failed."))
     out = np.frombuffer(r.stdout, dtype=np.float32)
     return out[: out.size // 2 * 2].reshape(-1, 2).copy()
 
@@ -288,7 +290,7 @@ def _biquad(kind: str, hz: float, gain_db: float = 0.0, q: float = 0.707, rate: 
         b = [A * ((A + 1) + (A - 1) * cw + s), -2 * A * ((A - 1) + (A + 1) * cw), A * ((A + 1) + (A - 1) * cw - s)]
         a = [(A + 1) - (A - 1) * cw + s, 2 * ((A - 1) - (A + 1) * cw), (A + 1) - (A - 1) * cw - s]
     else:
-        raise AudioError(f"Unknown filter {kind}")
+        raise AudioError(tr("Unknown filter {kind}", kind=kind))
     return np.array([b[0] / a[0], b[1] / a[0], b[2] / a[0], 1.0, a[1] / a[0], a[2] / a[0]])
 
 
@@ -366,7 +368,7 @@ def gate(data, threshold_db=-50.0, attack_ms=2.0, release_ms=80.0, floor_db=-80.
 def noise_profile(sample: np.ndarray, size: int = 2048, rate: int = RATE) -> np.ndarray:
     """Average spectrum of a stretch of background noise (pick a part with no speech or music)."""
     if len(sample) < size:
-        raise AudioError("Pick at least a twentieth of a second of noise first.")
+        raise AudioError(tr("Pick at least a twentieth of a second of noise first."))
     _, _, z = _sos().stft(sample.mean(axis=1), fs=rate, nperseg=size)
     return np.abs(z).mean(axis=1)
 
@@ -519,7 +521,7 @@ class Session:
 
     # ---- tracks and clips
     def add_track(self, name: str | None = None) -> Track:
-        t = Track(name or f"Track {len(self.tracks) + 1}", colour=TRACK_COLOURS[len(self.tracks) % len(TRACK_COLOURS)])
+        t = Track(name or tr("Track {tracks_1}", tracks_1=len(self.tracks) + 1), colour=TRACK_COLOURS[len(self.tracks) % len(TRACK_COLOURS)])
         self.tracks.append(t)
         return t
 
@@ -730,10 +732,10 @@ class Session:
         try:
             z = zipfile.ZipFile(path)
         except (zipfile.BadZipFile, OSError) as e:
-            raise AudioError(f"{path.name} isn't a Future Sound file ({e}).") from e
+            raise AudioError(tr("{name} isn't a Future Sound file ({x}).", name=path.name, x=e)) from e
         with z:
             if z.read("mimetype").decode().strip() != MIME:
-                raise AudioError(f"{path.name} isn't a Future Sound file.")
+                raise AudioError(tr("{name} isn't a Future Sound file.", name=path.name))
             data = json.loads(z.read("session.json"))
             s = cls(int(data.get("rate", RATE)))
             s.title = data.get("title", "")
@@ -752,7 +754,7 @@ class Session:
         for t in s.tracks:
             for c in t.clips:
                 if c.source not in s.media:
-                    raise AudioError(f"{path.name} is missing a sound ({c.name}).")
+                    raise AudioError(tr("{name} is missing a sound ({c_name}).", name=path.name, c_name=c.name))
         return s
 
 

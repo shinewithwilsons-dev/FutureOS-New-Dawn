@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "future-pilot"
 version = "0.1.0"
-description = "Future OS screen control: lets the assistant operate apps through the accessibility tree, with your approval for every action"
+description = "FutureOS New Dawn screen control: lets the assistant operate apps through the accessibility tree, with your approval for every action"
 requires-python = ">=3.11"
 license = {text = "GPL-3.0-or-later"}
 dependencies = []

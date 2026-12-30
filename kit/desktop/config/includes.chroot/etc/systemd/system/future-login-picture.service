@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 [Unit]
-Description=Future OS: default user picture on the login screen
+Description=FutureOS New Dawn: default user picture on the login screen
 Before=display-manager.service
 After=local-fs.target accounts-daemon.service
 

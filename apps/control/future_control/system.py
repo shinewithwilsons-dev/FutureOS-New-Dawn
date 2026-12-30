@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """What Future Control Centre reads from and changes on the system.
 
 Every outside command goes through a Runner (from Future Welcome), so the logic is testable without a
@@ -13,10 +14,11 @@ import shutil
 import socket
 from dataclasses import dataclass
 from pathlib import Path
+from future_lang import tr
 
 try:
     from future_welcome.system import Runner
-except ImportError:  # pragma: no cover - Welcome is always installed on Future OS
+except ImportError:  # pragma: no cover - Welcome is always installed on FutureOS New Dawn
     import subprocess
 
     class Runner:  # minimal copy
@@ -29,7 +31,7 @@ except ImportError:  # pragma: no cover - Welcome is always installed on Future 
         def run(self, cmd, input=None, timeout=60):
             self.log.append(cmd)
             if not self.have(cmd[0]):
-                return 127, f"{cmd[0]} is not installed"
+                return 127, tr("{cmd_0} is not installed", cmd_0=cmd[0])
             try:
                 r = subprocess.run(cmd, input=input, capture_output=True, text=True, timeout=timeout)
                 return r.returncode, (r.stdout + r.stderr).strip()
@@ -99,7 +101,7 @@ def _uptime() -> str:
     d, rem = divmod(int(secs), 86400)
     h, rem = divmod(rem, 3600)
     m = rem // 60
-    return (f"{d} day{'s' if d != 1 else ''}, " if d else "") + f"{h} h {m} min"
+    return (tr("{d} day{s_if}, ", d=d, s_if='s' if d != 1 else '') if d else "") + tr("{h} h {m} min", h=h, m=m)
 
 
 def battery(root: Path = Path("/sys/class/power_supply")) -> str:
@@ -118,7 +120,7 @@ def overview() -> Overview:
     rel = os_release()
     total, used = _meminfo()
     du = shutil.disk_usage("/")
-    return Overview(rel.get("NAME", "Future OS"), rel.get("PRETTY_NAME", "Future OS"), rel.get("VERSION", ""),
+    return Overview(rel.get("NAME", "FutureOS New Dawn"), rel.get("PRETTY_NAME", "FutureOS New Dawn"), rel.get("VERSION", ""),
                     socket.gethostname(), _cpu(), os.cpu_count() or 1, round(total, 1), round(used, 1),
                     round(du.total / 1e9, 1), round(du.free / 1e9, 1), _uptime(), battery())
 
@@ -142,9 +144,9 @@ def snapshots_available(r: Runner) -> tuple[bool, str]:
     if not r.have("snapper"):
         return False, "Snapshots need the snapper package."
     if os.path.isdir("/run/live/medium"):
-        return False, "Snapshots start working once Future OS is installed. The live session can't keep them."
+        return False, "Snapshots start working once FutureOS New Dawn is installed. The live session can't keep them."
     if not root_is_btrfs(r):
-        return False, "Snapshots need Future OS installed on Btrfs (the installer's default)."
+        return False, "Snapshots need FutureOS New Dawn installed on Btrfs (the installer's default)."
     return True, ""
 
 
@@ -338,6 +340,35 @@ def set_keyboard(r: Runner, on: bool) -> bool:
 
 
 # ---------------------------------------------------------------- security
+def files_conf() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "future-os" / "files.json"
+
+
+def _files() -> dict:
+    try:
+        d = json.loads(files_conf().read_text("utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def future_copy_on() -> bool:
+    """Whether Paste in the file manager uses Future Copy. On until somebody switches it off."""
+    return _files().get("future_copy", True) is True
+
+
+def set_future_copy(on: bool) -> bool:
+    p = files_conf()
+    new = p.with_name(f"{p.name}.{os.getpid()}")
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        new.write_text(json.dumps({**_files(), "future_copy": on}, indent=1), "utf-8")
+        new.replace(p)
+        return True
+    except OSError:
+        return False
+
+
 def firewall_on(r: Runner, conf: Path = Path("/etc/ufw/ufw.conf")) -> bool:
     """ufw.service stays 'active' even when the firewall is off, so read ufw's own switch."""
     try:

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Future OS 0.5: browser default, icons, and removing leftover upstream branding.
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.5: browser default, icons, and removing leftover upstream branding.
 set -e
 # Future Browser is the default web browser
 update-alternatives --set x-www-browser /usr/bin/chromium || true
@@ -26,5 +27,5 @@ done
 gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
 sed -i 's/^Icon=.*/Icon=future-archive/' /usr/share/applications/future-archive.desktop
 sed -i 's/^Icon=.*/Icon=future-shield/' /usr/share/applications/future-shield.desktop
-# Remove the upstream KDE welcome app (its mascot screen); Future OS will ship its own
+# Remove the upstream KDE welcome app (its mascot screen); FutureOS New Dawn will ship its own
 apt-get purge -y plasma-welcome 2>/dev/null || true

@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# Runs as root (through pkexec): starts the installer in the light or dark look of the desktop it was started from.
+case "$1" in dark) LOOK=futureos-dark ;; *) LOOK=futureos ;; esac
+[ -f "/etc/calamares/branding/$LOOK/branding.desc" ] && sed -i "s/^branding: .*/branding: $LOOK/" /etc/calamares/settings.conf
+# the live system's own list of disks confuses the partition step (as in Debian's calamares-install-debian)
+[ ! -f /etc/fstab ] || mv /etc/fstab /etc/fstab.live
+# and the computer must not go to sleep in the middle of it
+systemd-inhibit --what=sleep:idle:handle-lid-switch --who='FutureOS New Dawn' --why='Installing' /usr/bin/calamares
+R=$?
+[ ! -f /etc/fstab.live ] || mv /etc/fstab.live /etc/fstab
+exit $R

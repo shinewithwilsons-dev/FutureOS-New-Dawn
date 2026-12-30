@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """future-shield-helper: the only part of Future Shield that runs as root.
 
 Started with pkexec (polkit action org.futureos.shield.manage, administrator password, kept for a
@@ -26,6 +27,7 @@ import tempfile
 from pathlib import Path
 
 from .vault import Vault, VaultError
+from future_lang import tr
 
 SYSTEM_ROOT = Path("/var/lib/future-shield")
 # Never touched by "delete", whatever the scanner says (a false positive here breaks the PC).
@@ -65,7 +67,7 @@ def _scanner_for(path: str) -> list[str]:
         return [*override.split("|"), path]
     if shutil.which("clamdscan"):
         return ["clamdscan", "--fdpass", "--no-summary", path]
-    return ["clamscan", "--no-summary", path]
+    return ["clamscan", "--no-summary", "--alert-exceeds-max=yes", path]
 
 
 def cmd_vault_add(vault: Vault, uid: int, a) -> dict:
@@ -106,10 +108,15 @@ def cmd_vault_rescan(vault: Vault, uid: int, a) -> dict:
             _unxor_stream(src, dst, bytes.fromhex(item.key))
         if os.name == "posix":
             os.chmod(plain, 0o644)        # clamd (user clamav) must be able to read it
+        from .filecheck import LIMIT_NAME, size_limit, too_big_inside
+        if plain.stat().st_size >= size_limit():
+            return {"ok": True, "still_infected": False, "too_big": True, "threat": ""}
         p = subprocess.run(_scanner_for(str(plain)), capture_output=True, text=True, timeout=300)
         out = p.stdout + p.stderr
         found = [ln.rsplit(": ", 1)[-1].removesuffix(" FOUND") for ln in out.splitlines() if ln.endswith(" FOUND")]
-        return {"ok": True, "still_infected": bool(found), "threat": found[0] if found else ""}
+        threats = [n for n in found if not n.startswith(LIMIT_NAME)]
+        return {"ok": True, "still_infected": bool(threats), "too_big": not threats and (bool(found) or too_big_inside(plain)),
+                "threat": threats[0] if threats else ""}
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
@@ -119,7 +126,7 @@ def safe_to_delete(path: str, uid: int) -> str | None:
     p = os.path.normpath(path) if path.startswith("/") else os.path.abspath(path)
     p = p.replace("\\", "/") if path.startswith("/") else p
     if any(p.startswith(x) for x in PROTECTED_PREFIXES):
-        return "it is part of the operating system (update Future OS instead)"
+        return "it is part of the operating system (update FutureOS New Dawn instead)"
     try:
         st = os.lstat(p)
     except FileNotFoundError:
@@ -136,7 +143,7 @@ def cmd_delete(vault: Vault, uid: int, a) -> dict:
     for p in a.paths:
         why = safe_to_delete(p, uid)
         if why:
-            failed.append({"path": p, "error": f"Not deleted: {why}."})
+            failed.append({"path": p, "error": tr("Not deleted: {why}.", why=why)})
             continue
         try:
             os.unlink(p)

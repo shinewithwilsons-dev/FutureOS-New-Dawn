@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Fans and Temperature
+Comment=See how fast the fans turn and how hot the PC is, and choose how the fans run
+Exec=future-control --page=fans
+Icon=future-fans
+Categories=System;Settings;HardwareSettings;
+Keywords=fan;fans;cooling;temperature;heat;speed;rpm;noise;
+StartupNotify=true

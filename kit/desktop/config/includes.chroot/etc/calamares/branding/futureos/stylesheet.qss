@@ -1,0 +1,46 @@
+/* Made by tools/installer_art.py: change it there. */
+#mainApp { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #fbd9c3, stop:.5 #f6d5df, stop:1 #c5d8f6); }
+QWidget { color: #20262f; font-size: 10pt; }
+QStackedWidget { background: rgba(255,255,255,165); border: 1px solid rgba(255,255,255,230); border-radius: 18px; }
+QStackedWidget > QWidget, QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }
+QLabel, QCheckBox, QRadioButton { background: transparent; }
+QDialog, QMessageBox { background: #f7f9fc; }
+QToolTip { background: #f7f9fc; color: #20262f; border: 1px solid rgba(32,38,47,64); border-radius: 8px; padding: 5px; }
+
+QPushButton, QToolButton, QComboBox { background: rgba(255,255,255,190); color: #20262f; border: 1px solid rgba(32,38,47,64); border-radius: 11px; padding: 7px 16px; min-height: 18px; }
+QPushButton:hover, QToolButton:hover, QComboBox:hover { background: rgba(255,255,255,240); border-color: #c2410c; }
+QPushButton:pressed, QToolButton:pressed, QPushButton:checked, QToolButton:checked { background: rgba(194,65,12,38); border-color: #c2410c; }
+QPushButton:focus, QToolButton:focus, QComboBox:focus { border: 2px solid #c2410c; }
+QPushButton:default { background: #c2410c; color: #ffffff; border-color: #c2410c; font-weight: 600; }
+QPushButton:default:hover { background: #a3360a; }
+QPushButton:disabled, QToolButton:disabled, QComboBox:disabled { color: #6a727e; background: rgba(255,255,255,90); border-color: rgba(32,38,47,28); }
+QComboBox::drop-down { border: 0; width: 26px; }
+QComboBox::down-arrow { image: url(/etc/calamares/branding/futureos/down.png); width: 12px; height: 12px; }
+
+QLineEdit, QSpinBox, QPlainTextEdit, QTextEdit, QTextBrowser { background: rgba(255,255,255,225); color: #20262f; border: 1px solid rgba(32,38,47,64); border-radius: 10px; padding: 6px 9px; selection-background-color: #c2410c; selection-color: #ffffff; }
+QLineEdit:focus, QSpinBox:focus, QPlainTextEdit:focus, QTextEdit:focus { border: 2px solid #c2410c; }
+QLineEdit:disabled { color: #6a727e; background: rgba(255,255,255,90); }
+QListView, QTreeView, QTableView { background: rgba(255,255,255,225); color: #20262f; border: 1px solid rgba(32,38,47,64); border-radius: 12px; padding: 4px; outline: 0; }
+QComboBox QAbstractItemView { background: #f7f9fc; color: #20262f; border: 1px solid rgba(32,38,47,64); selection-background-color: #c2410c; selection-color: #ffffff; }
+QListView::item, QTreeView::item { padding: 5px; border-radius: 7px; }
+QListView::item:hover, QTreeView::item:hover { background: rgba(194,65,12,38); }
+QListView::item:selected, QTreeView::item:selected { background: #c2410c; color: #ffffff; }
+QHeaderView::section { background: rgba(255,255,255,190); color: #20262f; border: 0; border-bottom: 1px solid rgba(32,38,47,64); padding: 6px; }
+
+QCheckBox::indicator, QRadioButton::indicator { width: 17px; height: 17px; border: 2px solid #7b8491; background: rgba(255,255,255,225); }
+QCheckBox::indicator { border-radius: 6px; }
+QRadioButton::indicator { border-radius: 10px; }
+QCheckBox::indicator:hover, QRadioButton::indicator:hover, QCheckBox::indicator:focus, QRadioButton::indicator:focus { border-color: #c2410c; }
+QCheckBox::indicator:checked { background: #c2410c; border-color: #c2410c; image: url(/etc/calamares/branding/futureos/tick.png); }
+QRadioButton::indicator:checked { border-color: #c2410c; background: qradialgradient(cx:.5, cy:.5, radius:.5, fx:.5, fy:.5, stop:0 #c2410c, stop:.55 #c2410c, stop:.62 rgba(255,255,255,225), stop:1 rgba(255,255,255,225)); }
+QCheckBox:disabled, QRadioButton:disabled { color: #6a727e; }
+
+QGroupBox { background: rgba(255,255,255,165); border: 1px solid rgba(32,38,47,64); border-radius: 14px; margin-top: 12px; padding: 12px; }
+QGroupBox::title { subcontrol-origin: margin; left: 14px; padding: 0 4px; }
+QTabWidget::pane { border: 0; background: transparent; }
+QProgressBar { background: rgba(255,255,255,190); color: #20262f; border: 1px solid rgba(32,38,47,64); border-radius: 9px; min-height: 18px; text-align: center; }
+QProgressBar::chunk { background: #f7a27f; border-radius: 8px; }
+QScrollBar:vertical { background: transparent; width: 11px; margin: 2px; }
+QScrollBar:horizontal { background: transparent; height: 11px; margin: 2px; }
+QScrollBar::handle { background: #7b8491; border-radius: 4px; min-height: 28px; min-width: 28px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }

@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Talk to the root helper (pkexec future-shield-helper) and read the user's vault index."""
 from __future__ import annotations
 

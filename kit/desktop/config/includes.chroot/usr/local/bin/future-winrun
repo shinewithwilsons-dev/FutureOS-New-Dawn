@@ -1,5 +1,6 @@
 #!/bin/sh
-# Future OS: run a Windows program (.exe/.msi) with Wine, after a virus scan.
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn: run a Windows program (.exe/.msi) with Wine, after a virus scan.
 set -u
 f="${1:-}"
 if [ -z "$f" ] || [ ! -f "$f" ]; then
@@ -7,15 +8,19 @@ if [ -z "$f" ] || [ ! -f "$f" ]; then
   exit 2
 fi
 name=$(basename "$f")
-# 1. Scan with Future Shield (ClamAV) first.
-if command -v clamdscan >/dev/null 2>&1; then
-  out=$(clamdscan --no-summary --fdpass "$f" 2>&1); rc=$?
-  [ $rc -eq 2 ] && { out=$(clamscan --no-summary "$f" 2>&1); rc=$?; }
-  if [ $rc -eq 1 ]; then
-    kdialog --error "Future Shield blocked $name. It contains a threat:\n\n$out" 2>/dev/null || echo "BLOCKED: $out" >&2
-    exit 1
-  fi
-fi
+# 1. Check it with Future Shield first (-I: never load Python code from the current folder). Only an answer of 10 (clean, or the user chose to go on) lets it run.
+out=$("${FUTURE_APPS_PYTHON:-/opt/future-apps/venv/bin/python3}" -I -m future_shield.filecheck --ask "$f" 2>&1); rc=$?
+case $rc in
+  10) ;;
+  11) kdialog --error "Future Shield blocked $name. It contains a threat:\n\n$out" 2>/dev/null || echo "BLOCKED: $out" >&2
+      exit 1 ;;
+  15) echo "Not run: $name was not fully checked for viruses." >&2
+      exit 1 ;;
+  *)  logger -t future-winrun "check failed with code $rc: $out" 2>/dev/null
+      kdialog --error "Couldn't check $name for viruses, because Future Shield isn't working. It was not run." 2>/dev/null \
+        || echo "Not run: the virus check failed ($rc): $out" >&2
+      exit 1 ;;
+esac
 # 2. First run: create the Windows environment (~/.wine) quietly.
 if [ ! -d "${WINEPREFIX:-$HOME/.wine}/drive_c" ]; then
   notify-send -i wine "Windows apps" "Setting up Windows support for the first time (about a minute)..." 2>/dev/null

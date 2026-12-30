@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Spell checking for Future Write (Enchant/Hunspell, British English first)."""
 from __future__ import annotations
 

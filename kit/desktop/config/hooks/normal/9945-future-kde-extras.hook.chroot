@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.6.8: KDE's own apps for jobs a Future app does. Undo: remove this file, put clamtk back in security.list.
+#   KMail, KOrganizer, Akregator -> Future Mail, Future Calendar    Konqueror -> Future Browser, Dolphin
+#   Juk -> Future Music    ClamTk -> Future Shield    xterm -> Konsole
+# Kept: Dragon Player (the only app that opens videos) and KAddressBook.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+unused() { apt-get -s autoremove | awk '/^Remv/{print $2}' | sort; }
+G="akregator kmail korganizer konqueror konq-plugins juk clamtk xterm"
+B=$(mktemp); unused > $B
+for p in $G; do dpkg-query -Wf '${Status}' $p 2>/dev/null | grep -q ' installed$' && L="$L $p" || true; done
+[ -z "$L" ] || apt-get -y purge $L
+# only what these apps brought along, nothing that was unused before
+N=$(unused | comm -13 $B - | tr '\n' ' '); rm -f $B
+[ -z "$N" ] || apt-get -y purge $N
+# checks: nothing else went, and each job still has its app
+for p in kde-standard task-kde-desktop plasma-desktop dolphin konsole kate okular gwenview dragonplayer clamav-daemon; do
+  dpkg-query -Wf '${Status}' $p | grep -q ' installed$' || { echo "9945: $p went too" >&2; exit 1; }; done
+for d in future-mail future-calendar future-music future-browser future-shield org.kde.dragonplayer; do
+  [ -f /usr/share/applications/$d.desktop ] || { echo "9945: $d is missing" >&2; exit 1; }; done

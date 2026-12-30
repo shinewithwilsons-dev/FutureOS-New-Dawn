@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Calendar: month, week, day and agenda views over standard .ics calendars."""
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (QApplication, QCalendarWidget, QCheckBox, QColorD
                                QSpinBox, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 from .events import Calendar, Event, Occurrence, Repeat, Store
+from .i18n import tr
 
 ACCENT = "#1e88e5"
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -68,11 +70,11 @@ class EventDialog(QDialog):
         super().__init__(parent)
         self.store, self.ev, self.occurrence = store, ev, occurrence
         self.result_action = None
-        self.setWindowTitle("Edit event" if ev else "New event")
+        self.setWindowTitle(tr("Edit event") if ev else tr("New event"))
         self.setMinimumWidth(460)
         f = QFormLayout(self)
         self.title = QLineEdit(ev.title if ev else "")
-        self.title.setPlaceholderText("Add a title")
+        self.title.setPlaceholderText(tr("Add a title"))
         self.title.setStyleSheet("font-size:16px; padding:4px;")
         f.addRow(self.title)
         self.cal = QComboBox()
@@ -80,8 +82,8 @@ class EventDialog(QDialog):
             self.cal.addItem(swatch(c.colour), c.name, c)
         if ev and ev.calendar in store.calendars:
             self.cal.setCurrentIndex(store.calendars.index(ev.calendar))
-        f.addRow("Calendar", self.cal)
-        self.all_day = QCheckBox("All day")
+        f.addRow(tr("Calendar"), self.cal)
+        self.all_day = QCheckBox(tr("All day"))
         self.all_day.setChecked(ev.all_day if ev else all_day)
         f.addRow("", self.all_day)
         s = ev.start if ev else (start or datetime.now().replace(minute=0, second=0, microsecond=0) + timedelta(hours=1))
@@ -94,8 +96,8 @@ class EventDialog(QDialog):
             w.setCalendarPopup(True)
         self.start.dateTimeChanged.connect(self.start_moved)
         self._last_start = s
-        f.addRow("Starts", self.start)
-        f.addRow("Ends", self.end)
+        f.addRow(tr("Starts"), self.start)
+        f.addRow(tr("Ends"), self.end)
         self.all_day.toggled.connect(self.sync_all_day)
         self.sync_all_day(self.all_day.isChecked())
         self.repeat = QComboBox()
@@ -109,7 +111,7 @@ class EventDialog(QDialog):
         rr.addWidget(self.repeat_end)
         rr.addWidget(self.count)
         rr.addWidget(self.until)
-        f.addRow("Repeat", self.repeat)
+        f.addRow(tr("Repeat"), self.repeat)
         f.addRow("", rr)
         if ev and ev.repeat:
             r = ev.repeat
@@ -135,21 +137,21 @@ class EventDialog(QDialog):
         cur = ev.reminder if ev else 15
         idx = next((i for i, (_, v) in enumerate(REMINDERS) if v == cur), None)
         if idx is None:
-            self.reminder.addItem(f"{cur} minutes before")
+            self.reminder.addItem(tr("{cur} minutes before", cur=cur))
             idx = self.reminder.count() - 1
             self._extra_rem = cur
         self.reminder.setCurrentIndex(idx)
-        f.addRow("Reminder", self.reminder)
+        f.addRow(tr("Reminder"), self.reminder)
         self.location = QLineEdit(ev.location if ev else "")
-        self.location.setPlaceholderText("Add a place")
-        f.addRow("Where", self.location)
+        self.location.setPlaceholderText(tr("Add a place"))
+        f.addRow(tr("Where"), self.location)
         self.notes = QPlainTextEdit(ev.notes if ev else "")
-        self.notes.setPlaceholderText("Notes")
+        self.notes.setPlaceholderText(tr("Notes"))
         self.notes.setFixedHeight(90)
-        f.addRow("Notes", self.notes)
+        f.addRow(tr("Notes"), self.notes)
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         if ev:
-            d = bb.addButton("Delete", QDialogButtonBox.DestructiveRole)
+            d = bb.addButton(tr("Delete"), QDialogButtonBox.DestructiveRole)
             d.clicked.connect(self.delete)
         bb.accepted.connect(self.save)
         bb.rejected.connect(self.reject)
@@ -193,7 +195,7 @@ class EventDialog(QDialog):
             s = datetime.combine(s.date(), time())
             e = datetime.combine(e.date(), time()) + timedelta(days=1)
         if e < s:
-            QMessageBox.warning(self, "Future Calendar", "The event ends before it starts.")
+            QMessageBox.warning(self, tr("Future Calendar"), tr("The event ends before it starts."))
             return
         i = self.reminder.currentIndex()
         rem = REMINDERS[i][1] if i < len(REMINDERS) else self._extra_rem
@@ -218,9 +220,9 @@ class EventDialog(QDialog):
         if ev.repeat and self.occurrence:
             if only_this is None:
                 box = QMessageBox(QMessageBox.Question, "Delete repeating event",
-                                  f"Delete just {self.occurrence.start:%a %d %b}, or every \u201c{ev.title}\u201d?", parent=self)
-                one = box.addButton("Just this one", QMessageBox.AcceptRole)
-                box.addButton("All of them", QMessageBox.DestructiveRole)
+                                  tr("Delete just {occurrence_start:%a %d %b}, or every “{ev_title}”?", occurrence_start=self.occurrence.start, ev_title=ev.title), parent=self)
+                one = box.addButton(tr("Just this one"), QMessageBox.AcceptRole)
+                box.addButton(tr("All of them"), QMessageBox.DestructiveRole)
                 box.addButton(QMessageBox.Cancel)
                 box.exec()
                 if box.clickedButton() is None or box.standardButton(box.clickedButton()) == QMessageBox.Cancel:
@@ -605,7 +607,7 @@ class Planner(QMainWindow):
         self.resize(1280, 800)
 
     def build(self) -> None:
-        self.setWindowTitle("Future Calendar")
+        self.setWindowTitle(tr("Future Calendar"))
         self.setStyleSheet(f"""
             QMainWindow {{ background:white; }}
             #head {{ background:{ACCENT}; }}
@@ -636,12 +638,12 @@ class Planner(QMainWindow):
         logo = QLabel()
         logo.setFixedSize(30, 30)
         logo.setPixmap(self.logo_pixmap())
-        name = QLabel("Future Calendar")
+        name = QLabel(tr("Future Calendar"))
         name.setStyleSheet("font-size:17px; font-weight:600;")
         hl.addWidget(logo)
         hl.addWidget(name)
         hl.addSpacing(18)
-        today = QToolButton(text="Today")
+        today = QToolButton(text=tr("Today"))
         today.clicked.connect(self.go_today)
         prev = QToolButton(text="\u2039")
         nxt = QToolButton(text="\u203a")
@@ -656,18 +658,18 @@ class Planner(QMainWindow):
         hl.addStretch()
         self.view_buttons = {}
         for name_ in ("Day", "Week", "Month", "Agenda"):
-            b = QPushButton(name_, checkable=True)
+            b = QPushButton(tr(name_), checkable=True)
             b.clicked.connect(lambda _=False, n=name_: self.set_view(n))
             hl.addWidget(b)
             self.view_buttons[name_] = b
         hl.addSpacing(10)
-        self.search = QLineEdit(placeholderText="Search events")
+        self.search = QLineEdit(placeholderText=tr("Search events"))
         self.search.setClearButtonEnabled(True)
         self.search.setFixedWidth(200)
         self.search.setStyleSheet("QLineEdit { background:white; border:none; border-radius:14px; padding:5px 12px; }")
         self.search.returnPressed.connect(self.run_search)
         hl.addWidget(self.search)
-        new = QPushButton("+ New event", objectName="new")
+        new = QPushButton(tr("+ New event"), objectName="new")
         new.setStyleSheet(f"QPushButton {{ background:white; color:{ACCENT}; border:none; }}")
         new.clicked.connect(lambda: self.new_event(None, False))
         hl.addWidget(new)
@@ -686,15 +688,16 @@ class Planner(QMainWindow):
         self.mini.clicked.connect(lambda q: self.go(date(q.year(), q.month(), q.day())))
         sl.addWidget(self.mini)
         sl.addSpacing(10)
-        sl.addWidget(QLabel("MY CALENDARS"))
+        sl.addWidget(QLabel(tr("MY CALENDARS")))
         self.cal_list = QListWidget()
         self.cal_list.itemChanged.connect(self.toggle_calendar)
         self.cal_list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.cal_list.customContextMenuRequested.connect(self.calendar_menu)
         sl.addWidget(self.cal_list, 1)
-        for text, slot in (("+  Add calendar", self.add_calendar), ("Import .ics file\u2026", self.import_ics),
+        for text, slot in (("+  Add calendar", self.add_calendar), ("+  Add from template\u2026", self.add_from_template),
+                           ("Import .ics file\u2026", self.import_ics),
                            ("Export a calendar\u2026", self.export_ics)):
-            b = QToolButton(text=text)
+            b = QToolButton(text=tr(text))
             b.setStyleSheet(f"QToolButton {{ color:{ACCENT}; font-weight:600; border:none; padding:4px; }}")
             b.clicked.connect(slot)
             sl.addWidget(b)
@@ -778,19 +781,32 @@ class Planner(QMainWindow):
         if c.read_only:
             return
         m = QMenu(self)
-        m.addAction("Rename\u2026", lambda: self.rename_calendar(c))
-        m.addAction("Colour\u2026", lambda: self.recolour(c))
-        m.addAction("Delete calendar\u2026", lambda: self.delete_calendar(c))
+        m.addAction(tr("Rename\u2026"), lambda: self.rename_calendar(c))
+        m.addAction(tr("Colour\u2026"), lambda: self.recolour(c))
+        m.addAction(tr("Save as template\u2026"), lambda: self.save_template(c))
+        m.addAction(tr("Delete calendar\u2026"), lambda: self.delete_calendar(c))
         m.exec(self.cal_list.mapToGlobal(pos))
 
     def add_calendar(self) -> None:
-        name, ok = QInputDialog.getText(self, "Add calendar", "Name:")
+        name, ok = QInputDialog.getText(self, tr("Add calendar"), tr("Name:"))
         if ok and name.strip():
             self.store.new_calendar(name.strip())
             self.fill_calendars()
 
+    def add_from_template(self) -> None:
+        from . import gallery
+        got = gallery.use(self, "calendar")
+        if got:
+            _t, p, folder = got
+            self.import_ics(str(p))
+            folder.cleanup()
+
+    def save_template(self, c: Calendar) -> None:
+        from . import gallery
+        gallery.save_as_template(self, "calendar", c.name, lambda p: p.write_text(c.to_ics(), encoding="utf-8"))
+
     def rename_calendar(self, c: Calendar) -> None:
-        name, ok = QInputDialog.getText(self, "Rename calendar", "Name:", text=c.name)
+        name, ok = QInputDialog.getText(self, tr("Rename calendar"), tr("Name:"), text=c.name)
         if ok and name.strip():
             c.name = name.strip()
             c.save()
@@ -806,24 +822,24 @@ class Planner(QMainWindow):
 
     def delete_calendar(self, c: Calendar) -> None:
         if len(self.store.calendars) <= 1:
-            QMessageBox.information(self, "Future Calendar", "You need at least one calendar.")
+            QMessageBox.information(self, tr("Future Calendar"), tr("You need at least one calendar."))
             return
-        if QMessageBox.question(self, "Delete calendar",
-                                f"Delete \u201c{c.name}\u201d and its {len(c.events)} event(s)?") == QMessageBox.Yes:
+        if QMessageBox.question(self, tr("Delete calendar"),
+                                tr("Delete “{c_name}” and its {c_events} event(s)?", c_name=c.name, c_events=len(c.events))) == QMessageBox.Yes:
             self.store.delete_calendar(c)
             self.fill_calendars()
             self.refresh()
 
     def import_ics(self, path: str | None = None) -> int:
         if not path:
-            path, _ = QFileDialog.getOpenFileName(self, "Import calendar", str(Path.home() / "Downloads"),
+            path, _ = QFileDialog.getOpenFileName(self, tr("Import calendar"), str(Path.home() / "Downloads"),
                                                   "Calendar files (*.ics)")
         if not path:
             return 0
         try:
             src = Calendar.load(Path(path))
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "Future Calendar", f"Could not read that file:\n{exc}")
+            QMessageBox.warning(self, tr("Future Calendar"), tr("Could not read that file:\n{exc}", exc=exc))
             return 0
         cal = next((c for c in self.store.calendars if c.name == src.name), None)
         if cal is None:
@@ -837,18 +853,18 @@ class Planner(QMainWindow):
         cal.save()
         self.fill_calendars()
         self.refresh()
-        self.statusBar().showMessage(f"Imported {n} event(s) into {cal.name}", 5000)
+        self.statusBar().showMessage(tr("Imported {n} event(s) into {cal_name}", n=n, cal_name=cal.name), 5000)
         return n
 
     def export_ics(self, cal: Calendar | None = None, path: str | None = None) -> None:
         if cal is None:
             names = [c.name for c in self.store.calendars]
-            name, ok = QInputDialog.getItem(self, "Export calendar", "Calendar:", names, 0, False)
+            name, ok = QInputDialog.getItem(self, tr("Export calendar"), tr("Calendar:"), tr(names), 0, False)
             if not ok:
                 return
             cal = self.store.calendars[names.index(name)]
         if not path:
-            path, _ = QFileDialog.getSaveFileName(self, "Export calendar", str(Path.home() / "Documents" / f"{cal.name}.ics"),
+            path, _ = QFileDialog.getSaveFileName(self, tr("Export calendar"), str(Path.home() / "Documents" / f"{cal.name}.ics"),
                                                   "Calendar files (*.ics)")
         if path:
             Path(path).write_text(cal.to_ics(), encoding="utf-8", newline="")
@@ -909,7 +925,7 @@ class Planner(QMainWindow):
             self.week.show_days(days)
         else:
             self.fill_agenda(self.day, self.day + timedelta(days=60))
-            self.period.setText(f"From {self.day:%d %B %Y}")
+            self.period.setText(tr("From {day:%d %B %Y}", day=self.day))
         self.update_upnext()
 
     def fill_agenda(self, a: date, b: date, items: list[Occurrence] | None = None) -> None:
@@ -919,7 +935,7 @@ class Planner(QMainWindow):
         for o in occ:
             d = o.start.date()
             if d != last:
-                h = QListWidgetItem(d.strftime("%A %d %B %Y") + ("   \u2022 Today" if d == date.today() else ""))
+                h = QListWidgetItem(d.strftime("%A %d %B %Y") + (tr("   \u2022 Today") if d == date.today() else ""))
                 f = h.font()
                 f.setBold(True)
                 h.setFont(f)
@@ -934,7 +950,7 @@ class Planner(QMainWindow):
             it.setData(Qt.UserRole, o)
             self.agenda.addItem(it)
         if not occ:
-            it = QListWidgetItem("Nothing planned.")
+            it = QListWidgetItem(tr("Nothing planned."))
             it.setFlags(Qt.NoItemFlags)
             self.agenda.addItem(it)
 
@@ -942,15 +958,15 @@ class Planner(QMainWindow):
         now = datetime.now()
         occ = [o for o in self.store.between(now, now + timedelta(days=14)) if o.start >= now or o.all_day][:3]
         if not occ:
-            self.upnext.setText("<b>Up next</b><br>Nothing in the next two weeks.")
+            self.upnext.setText(tr("<b>Up next</b><br>Nothing in the next two weeks."))
             return
         rows = []
         for o in occ:
-            day = "Today" if o.start.date() == now.date() else o.start.strftime("%a %d %b")
+            day = tr("Today") if o.start.date() == now.date() else o.start.strftime("%a %d %b")
             when = day if o.all_day else f"{day}, {fmt_time(o.start)}"
             rows.append(f"<span style='color:{o.colour}'>\u25cf</span> {o.event.title}<br>"
                         f"<span style='color:#7a8899'>{when}</span>")
-        self.upnext.setText("<b>Up next</b><br>" + "<br>".join(rows))
+        self.upnext.setText(tr("<b>Up next</b><br>") + "<br>".join(rows))
 
     def run_search(self) -> None:
         text = self.search.text()
@@ -968,7 +984,7 @@ class Planner(QMainWindow):
             b.setChecked(n == "Agenda")
         self.stack.setCurrentWidget(self.agenda)
         self.fill_agenda(date.today(), date.today(), occ)
-        self.period.setText(f"{len(evs)} event(s) matching \u201c{text}\u201d")
+        self.period.setText(tr("{evs} event(s) matching “{x}”", evs=len(evs), x=text))
 
     # ----- events -----
     def new_event(self, start: datetime | None, all_day: bool) -> EventDialog:
@@ -983,8 +999,7 @@ class Planner(QMainWindow):
 
     def edit(self, o: Occurrence) -> EventDialog | None:
         if o.event.calendar and o.event.calendar.read_only:
-            QMessageBox.information(self, o.event.title, f"{o.event.title}\n{o.start:%A %d %B %Y}\n\n"
-                                    f"From the {o.event.calendar.name} calendar.")
+            QMessageBox.information(self, o.event.title, tr("{o_event_title}\n{o_start:%A %d %B %Y}\n\nFrom the {x} calendar.", o_event_title=o.event.title, o_start=o.start, x=o.event.calendar.name))
             return None
         dlg = EventDialog(self, self.store, o.event, occurrence=o)
         if not getattr(self, "testing", False):
@@ -1004,7 +1019,7 @@ class Planner(QMainWindow):
             if shutil.which("notify-send") and not getattr(self, "testing", False):
                 subprocess.Popen(["notify-send", "-a", "Future Calendar", "-i", "x-office-calendar",
                                   o.event.title, body])
-            self.statusBar().showMessage(f"Reminder: {o.event.title}, {body}", 30_000)
+            self.statusBar().showMessage(tr("Reminder: {o_event_title}, {body}", o_event_title=o.event.title, body=body), 30_000)
         return due
 
 

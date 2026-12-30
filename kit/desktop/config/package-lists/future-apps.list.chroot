@@ -1,8 +1,10 @@
-# Future OS own apps
+# FutureOS New Dawn own apps
 python3-venv
 python3-pip
 pkexec
 python3-gi
+gir1.2-secret-1
+gnome-keyring
 gir1.2-atspi-2.0
 at-spi2-core
 libxcb-cursor0
@@ -13,3 +15,10 @@ libxcb-render-util0
 libxcb-util1
 libxcb-xkb1
 libxkbcommon-x11-0
+# Future Music: sound engine (equaliser, crossfade)
+libmpv2
+pulseaudio-utils
+curl
+bzip2
+git
+bubblewrap

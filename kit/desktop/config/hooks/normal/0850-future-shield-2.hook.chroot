@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 # Future Shield 0.2: vault folder, root helper check, weekly scan timer for every user.
 set -e
 install -d -m 0755 -o root -g root /var/lib/future-shield

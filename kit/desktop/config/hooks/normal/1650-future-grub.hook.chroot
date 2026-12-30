@@ -1,11 +1,12 @@
 #!/bin/sh
-# Installed system's boot menu: Future OS picture and name instead of Debian's (the live ISO menu is branded separately).
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# Installed system's boot menu: FutureOS New Dawn picture and name instead of Debian's (the live ISO menu is branded separately).
 set -e
 PIC=/usr/share/images/future-os/grub.png
 [ -f "$PIC" ] || exit 0
 mkdir -p /etc/default/grub.d
 cat > /etc/default/grub.d/90-future-os.cfg <<CFG
-GRUB_DISTRIBUTOR="Future OS"
+GRUB_DISTRIBUTOR="FutureOS New Dawn"
 GRUB_BACKGROUND="$PIC"
 GRUB_COLOR_NORMAL="light-gray/black"
 GRUB_COLOR_HIGHLIGHT="white/black"

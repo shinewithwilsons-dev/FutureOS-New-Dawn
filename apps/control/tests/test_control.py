@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 import json
 import os
 import sys
@@ -283,7 +284,7 @@ def test_installed_apps_and_removal(tmp_path):
         SW._owners = orig
     assert "Hidden" not in apps
     assert apps["GIMP"].removable and apps["GIMP"].size_text == "23 MB"
-    assert not apps["Dolphin"].removable and apps["Dolphin"].kind_label == "Part of Future OS"
+    assert not apps["Dolphin"].removable and apps["Dolphin"].kind_label == "Part of FutureOS New Dawn"
     assert not apps["Future Write"].removable
     sp = apps["Spotify"]
     assert sp.kind == "flatpak" and sp.scope == "system" and sp.size_text == "312 MB"
@@ -291,7 +292,7 @@ def test_installed_apps_and_removal(tmp_path):
     assert apps["Notepad++"].kind == "windows" and SW.uninstall_cmd(apps["Notepad++"]) == ["wine", "uninstaller"]
     assert SW.uninstall_cmd(apps["GIMP"]) == ["pkexec", S.HELPER, "remove", "gimp"]
     assert SW.uninstall_cmd(apps["Dolphin"]) is None
-    # removal preview: refuses when apt would take part of Future OS with it
+    # removal preview: refuses when apt would take part of FutureOS New Dawn with it
     ok, gone, _ = SW.removal_preview(FakeRunner({"apt-get -s": (0, "Remv gimp [3.0]\nRemv gimp-data [3.0]\n")}), "gimp")
     assert ok and gone == ["gimp", "gimp-data"]
     ok, _, why = SW.removal_preview(FakeRunner({"apt-get -s": (0, "Remv libkf6x\nRemv plasma-desktop\n")}), "libkf6x")
@@ -404,3 +405,53 @@ def test_stronger_ai_row(home, tmp_path, monkeypatch):
     w2 = A.ControlCentre(FakeRunner({"findmnt": (0, "btrfs"), "snapper": (0, '{"root": []}')}))
     assert "Download it" not in [b.text() for b in w2.findChildren(QPushButton)]
     w2.close()
+
+
+def test_voice_settings(home, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    from future_orb import voiceconf
+    monkeypatch.setattr(voiceconf, "installed", lambda: True)
+    monkeypatch.setattr(voiceconf, "voices", lambda: dict(voiceconf.VOICES))
+    from future_control import app as A
+    w = A.ControlCentre(FakeRunner({"findmnt": (0, "btrfs"), "snapper": (0, '{"root": []}')}))
+    assert w.voice_on.isChecked() and w.voice_pick.currentData() == "cori"
+    w.voice_pick.setCurrentIndex(w.voice_pick.findData("norman"))
+    w.voice_on.setChecked(False)
+    assert voiceconf.voice() == "norman" and not voiceconf.enabled() and not w.voice_pick.isEnabled()
+    w.close()
+
+
+def test_future_copy_switch(home, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    app = QApplication.instance() or QApplication([])
+    from future_control import app as A
+    conf = tmp_path / "cfg" / "future-os" / "files.json"
+    assert S.future_copy_on()                                   # on when nobody has chosen
+    for broken in ("", "[1]", "{"):
+        conf.parent.mkdir(parents=True, exist_ok=True)
+        conf.write_text(broken)
+        assert S.future_copy_on()
+    conf.write_text('{"other": 5}')
+
+    def switch(w):
+        return next(s for s in w.stack.currentWidget().findChildren(A.Switch) if "Future Copy" in s.text())
+    w = A.ControlCentre(FakeRunner(), start="tools")
+    assert switch(w).isChecked()
+    switch(w).setChecked(False)
+    assert json.loads(conf.read_text()) == {"other": 5, "future_copy": False} and not S.future_copy_on()
+    w.refresh()
+    assert not switch(w).isChecked()
+    switch(w).setChecked(True)
+    assert S.future_copy_on() and [p.name for p in conf.parent.iterdir()] == ["files.json"]
+    said = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: said.append(a[-1]))
+    monkeypatch.setattr(S, "set_future_copy", lambda on: False)
+    switch(w).setChecked(False)
+    assert said and switch(w).isChecked()
+    w.r.have = lambda tool: False                               # not installed: not offered
+    w.refresh()
+    assert not [s for s in w.stack.currentWidget().findChildren(A.Switch) if "Future Copy" in s.text()]
+    w.close()
+    app.processEvents()

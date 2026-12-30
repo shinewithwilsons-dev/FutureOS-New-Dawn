@@ -1,0 +1,43 @@
+[package]
+name = "future-archive-core"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.85"
+license = "GPL-3.0-or-later"
+description = "The fast engine behind Future Archive: zip, 7z and tar, on every processor core"
+
+[[bin]]
+name = "future-archive-engine"
+path = "src/main.rs"
+
+[dependencies]
+aes = "0.8"
+bzip2 = "0.6"
+crc32fast = "1.5"
+ctr = "0.9"
+flate2 = { version = "=1.1.11", default-features = false, features = ["zlib-rs"] }
+getrandom = "0.4"
+hmac = "0.12"
+libc = "0.2"
+lzma-rust2 = { version = "0.16", default-features = false, features = ["std", "encoder", "optimization", "xz"] }
+pbkdf2 = { version = "0.12", default-features = false }
+sevenz-rust2 = { version = "=0.20.2", default-features = false, features = ["aes256", "bzip2", "compress", "deflate", "ppmd", "zstd"] }
+sha1 = "0.10"
+tar = { version = "0.4", default-features = false }
+zstd = { version = "0.13", default-features = false, features = ["zstdmt"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.dev]
+opt-level = 1
+
+# The same program without the slow last step, for trying things out
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16

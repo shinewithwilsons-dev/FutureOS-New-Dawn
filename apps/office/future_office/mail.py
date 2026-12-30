@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Mail: a three-pane email app (folders, messages, reading pane) over IMAP and SMTP."""
 from __future__ import annotations
 
@@ -19,8 +20,10 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDia
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from . import mailcore as mc
+from .i18n import badge, tr
 
 ACCENT = "#00897b"
+FOLDER_ICON = "\U0001f4c1"
 ICONS = {"inbox": "\U0001f4e5", "Starred": "\u2605", "Drafts": "\U0001f4dd", "Sent": "\U0001f4e4",
          "Archive": "\U0001f5c4", "All mail": "\U0001f4da", "Junk": "\u26a0", "Trash": "\U0001f5d1"}
 
@@ -44,24 +47,24 @@ def who(addr: str) -> str:
 class AccountDialog(QDialog):
     def __init__(self, parent, account: mc.Account | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Add an email account" if account is None else "Account settings")
+        self.setWindowTitle(tr("Add an email account") if account is None else tr("Account settings"))
         self.setMinimumWidth(460)
         f = QFormLayout(self)
         self.name = QLineEdit(account.name if account else "")
-        self.name.setPlaceholderText("Your name, as people will see it")
+        self.name.setPlaceholderText(tr("Your name, as people will see it"))
         self.addr = QLineEdit(account.email if account else "")
-        self.addr.setPlaceholderText("you@example.com")
+        self.addr.setPlaceholderText(tr("you@example.com"))
         self.pw = QLineEdit(echoMode=QLineEdit.Password)
-        self.pw.setPlaceholderText("Password or app password" if account is None else "Leave empty to keep")
+        self.pw.setPlaceholderText(tr("Password or app password") if account is None else tr("Leave empty to keep"))
         self.note = QLabel()
         self.note.setWordWrap(True)
         self.note.setStyleSheet("color:#8a5a00; background:#fff6e0; border-radius:6px; padding:6px;")
         self.note.hide()
-        f.addRow("Name", self.name)
-        f.addRow("Email", self.addr)
-        f.addRow("Password", self.pw)
+        f.addRow(tr("Name"), self.name)
+        f.addRow(tr("Email"), self.addr)
+        f.addRow(tr("Password"), self.pw)
         f.addRow(self.note)
-        self.adv = QCheckBox("Show server settings")
+        self.adv = QCheckBox(tr("Show server settings"))
         f.addRow(self.adv)
         box = QFrame()
         g = QFormLayout(box)
@@ -78,7 +81,10 @@ class AccountDialog(QDialog):
         for label, w in (("Incoming (IMAP)", self.imap), ("Port", self.imap_port), ("Outgoing (SMTP)", self.smtp),
                          ("Port", self.smtp_port), ("Security", self.sec), ("User name", self.user),
                          ("Signature", self.sig)):
-            g.addRow(label, w)
+            g.addRow(tr(label), w)
+        ready = QPushButton(tr("Ready signatures\u2026"))
+        ready.clicked.connect(self.ready_signature)
+        g.addRow("", ready)
         box.setVisible(account is not None)
         self.adv.setChecked(account is not None)
         self.adv.toggled.connect(box.setVisible)
@@ -101,11 +107,19 @@ class AccountDialog(QDialog):
         self.user.setText(a.username)
         self.sig.setPlainText(a.signature)
 
+    def ready_signature(self) -> None:
+        from . import gallery
+        got = gallery.use(self, "mail")
+        if got:
+            _t, p, folder = got
+            self.sig.setPlainText(p.read_text(encoding="utf-8").partition("\n")[2].strip("\n"))
+            folder.cleanup()
+
     def guess(self) -> None:
         if "@" in self.addr.text() and not self.imap.text():
             a, note = mc.Account.guess(self.name.text(), self.addr.text().strip())
             self.fill(a)
-            self.note.setText(note)
+            self.note.setText(tr(note))
             self.note.setVisible(bool(note))
 
     def result_account(self) -> mc.Account:
@@ -125,18 +139,25 @@ class Compose(QMainWindow):
                  subject: str = "", text: str = "", reply_to=None, attachments: list[Path] | None = None) -> None:
         super().__init__(app)
         self.app, self.reply_to = app, reply_to
-        self.setWindowTitle(subject or "New message")
+        self.setWindowTitle(tr(subject) or tr("New message"))
         self.resize(760, 620)
         w = QWidget()
         v = QVBoxLayout(w)
         bar = QHBoxLayout()
-        self.send_btn = QPushButton("Send")
+        self.send_btn = QPushButton(tr("Send"))
         self.send_btn.setStyleSheet(f"background:{ACCENT}; color:white; font-weight:bold; padding:6px 18px; border-radius:6px;")
         self.send_btn.clicked.connect(self.send)
-        att = QPushButton("\U0001f4ce Attach")
+        att = QPushButton(tr("\U0001f4ce Attach"))
         att.clicked.connect(self.attach)
         bar.addWidget(self.send_btn)
         bar.addWidget(att)
+        ready = QPushButton(tr("Templates"))
+        ready.setToolTip(tr("Start from a ready message, or keep this one as a template"))
+        menu = QMenu(ready)
+        menu.addAction(tr("Use a template\u2026"), self.use_template)
+        menu.addAction(tr("Save as template\u2026"), self.save_template)
+        ready.setMenu(menu)
+        bar.addWidget(ready)
         bar.addStretch()
         v.addLayout(bar)
         f = QFormLayout()
@@ -147,12 +168,12 @@ class Compose(QMainWindow):
             self.frm.setCurrentIndex(app.accounts.index(account))
         self.to, self.cc, self.bcc = QLineEdit(to), QLineEdit(cc), QLineEdit()
         self.subject = QLineEdit(subject)
-        self.subject.textChanged.connect(lambda t: self.setWindowTitle(t or "New message"))
-        f.addRow("From", self.frm)
-        f.addRow("To", self.to)
-        f.addRow("Cc", self.cc)
-        f.addRow("Bcc", self.bcc)
-        f.addRow("Subject", self.subject)
+        self.subject.textChanged.connect(lambda t: self.setWindowTitle(t or tr("New message")))
+        f.addRow(tr("From"), self.frm)
+        f.addRow(tr("To"), self.to)
+        f.addRow(tr("Cc"), self.cc)
+        f.addRow(tr("Bcc"), self.bcc)
+        f.addRow(tr("Subject"), self.subject)
         v.addLayout(f)
         self.att_list = QListWidget()
         self.att_list.setMaximumHeight(60)
@@ -175,14 +196,33 @@ class Compose(QMainWindow):
             c.movePosition(c.MoveOperation.Start)
             self.body.setTextCursor(c)
 
+    def use_template(self) -> None:
+        """Puts a ready message above whatever is there (a signature or the message being answered)."""
+        from . import gallery
+        got = gallery.use(self, "mail")
+        if got:
+            _t, p, folder = got
+            subject, _, body = p.read_text(encoding="utf-8").partition("\n")
+            folder.cleanup()
+            if subject and not self.subject.text().strip():
+                self.subject.setText(subject)
+            c = self.body.textCursor()
+            if subject:
+                c.movePosition(c.MoveOperation.Start)
+            c.insertText(body.strip("\n") + ("\n" if subject else ""))
+
+    def save_template(self) -> None:
+        from . import gallery
+        gallery.save_as_template(self, "mail", self.subject.text() or "My message", lambda p: p.write_text(self.subject.text() + "\n\n" + self.body.toPlainText().split("\n-- \n")[0].strip() + "\n", encoding="utf-8"))
+
     def attach(self) -> None:
-        for p in QFileDialog.getOpenFileNames(self, "Attach files", str(Path.home()))[0]:
+        for p in QFileDialog.getOpenFileNames(self, tr("Attach files"), str(Path.home()))[0]:
             self.add_attachment(Path(p))
 
     def add_attachment(self, p: Path) -> None:
-        it = QListWidgetItem(f"\U0001f4ce {p.name} ({p.stat().st_size // 1024 + 1} KB)")
+        it = QListWidgetItem(tr("📎 {name} ({x} KB)", name=p.name, x=p.stat().st_size // 1024 + 1))
         it.setData(Qt.UserRole, str(p))
-        it.setToolTip("Double-click to remove")
+        it.setToolTip(tr("Double-click to remove"))
         self.att_list.addItem(it)
         self.att_list.setVisible(True)
 
@@ -194,9 +234,9 @@ class Compose(QMainWindow):
 
     def send(self) -> bool:
         if not self.to.text().strip():
-            QMessageBox.warning(self, "Future Mail", "Add someone to send this to.")
+            QMessageBox.warning(self, tr("Future Mail"), tr("Add someone to send this to."))
             return False
-        if not self.subject.text().strip() and QMessageBox.question(self, "Future Mail", "Send without a subject?") != QMessageBox.Yes:
+        if not self.subject.text().strip() and QMessageBox.question(self, tr("Future Mail"), tr("Send without a subject?")) != QMessageBox.Yes:
             return False
         acct, msg = self.message()
         ok, info = self.app.deliver(acct, msg)
@@ -273,13 +313,13 @@ class SyncWorker(QObject):
             cache = mc.Cache(mc.data_dir() / f"{a.id}.db")
             con = mc.Connection(a, pw, cache)
             try:
-                self.status.emit(f"Checking {a.email}\u2026")
+                self.status.emit(tr("Checking {a_email}…", a_email=a.email))
                 folders = con.list_folders()
                 order = sorted(folders, key=lambda f: f[2] != "inbox")
                 for name, label, role in order:
                     if role in ("All mail",):
                         continue
-                    con.sync_folder(name, lambda i, n, l=label: self.status.emit(f"{a.email}: {l} {i} of {n}"))
+                    con.sync_folder(name, lambda i, n, l=label: self.status.emit(tr("{a_email}: {l} {i} of {n}", a_email=a.email, l=l, i=i, n=n)))
                 for p, aid, msg in self.outbox.items():
                     if aid == a.id:
                         mc.send(a, pw, msg)
@@ -317,7 +357,7 @@ class MailWindow(QMainWindow):
 
     # ----- layout -----
     def build(self) -> None:
-        self.setWindowTitle("Future Mail")
+        self.setWindowTitle(tr("Future Mail"))
         self.setStyleSheet(f"""
             #head {{ background:{ACCENT}; }}
             #head QLabel {{ color:white; }}
@@ -345,18 +385,18 @@ class MailWindow(QMainWindow):
         hl.setContentsMargins(14, 8, 14, 8)
         logo = QLabel("\u2709")
         logo.setStyleSheet(f"background:white; color:{ACCENT}; font-size:18px; border-radius:6px; padding:0 6px;")
-        name = QLabel("Future Mail")
+        name = QLabel(tr("Future Mail"))
         name.setStyleSheet("font-size:17px; font-weight:600;")
-        compose = QPushButton("\u270f  New mail", objectName="compose")
+        compose = QPushButton(tr("\u270f  New mail"), objectName="compose")
         compose.clicked.connect(lambda: self.compose())
-        self.sync_btn = QPushButton("\u21bb  Send / receive")
+        self.sync_btn = QPushButton(tr("\u21bb  Send / receive"))
         self.sync_btn.clicked.connect(self.sync)
-        self.search = QLineEdit(placeholderText="Search mail")
+        self.search = QLineEdit(placeholderText=tr("Search mail"))
         self.search.setClearButtonEnabled(True)
         self.search.setFixedWidth(320)
         self.search.setStyleSheet("QLineEdit { background:white; border:none; border-radius:14px; padding:5px 12px; }")
         self.search.textChanged.connect(lambda: self.fill_messages())
-        self.all_folders = QCheckBox("All folders")
+        self.all_folders = QCheckBox(tr("All folders"))
         self.all_folders.setStyleSheet("color:white;")
         self.all_folders.toggled.connect(lambda: self.fill_messages())
         for w_ in (logo, name):
@@ -383,7 +423,7 @@ class MailWindow(QMainWindow):
         self.tree.itemSelectionChanged.connect(self.folder_chosen)
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.account_menu)
-        add = QToolButton(text="+  Add account")
+        add = QToolButton(text=tr("+  Add account"))
         add.setStyleSheet(f"color:{ACCENT}; font-weight:bold; border:none; padding:6px;")
         add.clicked.connect(self.add_account)
         sl.addWidget(self.tree, 1)
@@ -423,7 +463,7 @@ class MailWindow(QMainWindow):
                            ("\u21aa Forward", self.forward), ("\u2605 Star", self.toggle_star),
                            ("\u2709 Unread", lambda: self.mark_read(False)), ("\U0001f4c1 Move", self.move_menu),
                            ("\U0001f5d1 Delete", self.delete_selected)):
-            b = QToolButton(text=text)
+            b = QToolButton(text=tr(text))
             b.clicked.connect(slot)
             tools.addWidget(b)
             self.reader_tools.append(b)
@@ -448,7 +488,7 @@ class MailWindow(QMainWindow):
         self.body.setFrameShape(QFrame.NoFrame)
         self.body.anchorClicked.connect(self.link_clicked)
         self.body.loadResource = self._load_resource
-        self.empty = QLabel("Choose a message to read it here.")
+        self.empty = QLabel(tr("Choose a message to read it here."))
         self.empty.setAlignment(Qt.AlignCenter)
         self.empty.setStyleSheet("color:#999; font-size:15px;")
         for x in (self.subj, self.meta, self.danger, self.banner):
@@ -487,6 +527,7 @@ class MailWindow(QMainWindow):
         return self.caches[a.id]
 
     def fill_folders(self) -> None:
+        self.tell_bar()
         keep = self.current
         self.tree.blockSignals(True)
         self.tree.clear()
@@ -500,7 +541,7 @@ class MailWindow(QMainWindow):
             top.setFlags(Qt.ItemIsEnabled)
             self.tree.addTopLevelItem(top)
             for name, label, role, unread in self.cache(a).folders():
-                it = QTreeWidgetItem([f"{ICONS.get(role, '\U0001f4c1')}  {label}", str(unread) if unread else ""])
+                it = QTreeWidgetItem([f"{ICONS.get(role, FOLDER_ICON)}  {label}", str(unread) if unread else ""])
                 it.setData(0, Qt.UserRole, (a, name))
                 it.setForeground(1, QColor(ACCENT))
                 if unread:
@@ -513,7 +554,7 @@ class MailWindow(QMainWindow):
             top.setExpanded(True)
         self.tree.blockSignals(False)
         if not self.accounts:
-            it = QTreeWidgetItem(["No accounts yet", ""])
+            it = QTreeWidgetItem([tr("No accounts yet"), ""])
             it.setFlags(Qt.NoItemFlags)
             self.tree.addTopLevelItem(it)
         if select:
@@ -541,7 +582,7 @@ class MailWindow(QMainWindow):
             it.setData(Qt.UserRole, s)
             self.msgs.addItem(it)
         if not rows:
-            it = QListWidgetItem("Nothing here." if not text else "No messages match.")
+            it = QListWidgetItem(tr("Nothing here.") if not text else tr("No messages match."))
             it.setFlags(Qt.NoItemFlags)
             it.setTextAlignment(Qt.AlignCenter)
             self.msgs.addItem(it)
@@ -568,8 +609,8 @@ class MailWindow(QMainWindow):
             return
         a, _ = it.data(0, Qt.UserRole)
         m = QMenu(self)
-        m.addAction("Account settings\u2026", lambda: self.edit_account(a))
-        m.addAction("Remove account\u2026", lambda: self.remove_account(a))
+        m.addAction(tr("Account settings\u2026"), lambda: self.edit_account(a))
+        m.addAction(tr("Remove account\u2026"), lambda: self.remove_account(a))
         m.exec(self.tree.mapToGlobal(pos))
 
     def edit_account(self, a: mc.Account) -> None:
@@ -578,8 +619,7 @@ class MailWindow(QMainWindow):
             self.save_account(dlg.result_account(), dlg.pw.text())
 
     def remove_account(self, a: mc.Account) -> None:
-        if QMessageBox.question(self, "Remove account", f"Remove {a.email} from Future Mail? "
-                                "Mail stays on the server; the copy on this PC is deleted.") != QMessageBox.Yes:
+        if QMessageBox.question(self, tr("Remove account"), tr("Remove {a_email} from Future Mail? Mail stays on the server; the copy on this PC is deleted.", a_email=a.email)) != QMessageBox.Yes:
             return
         self.accounts = [x for x in self.accounts if x.id != a.id]
         mc.save_accounts(self.accounts)
@@ -612,7 +652,7 @@ class MailWindow(QMainWindow):
         self.thread.start()
 
     def set_status(self, text: str) -> None:
-        self.statusBar().showMessage(text)
+        self.statusBar().showMessage(tr(text))
 
     def _thread_gone(self) -> None:
         self.thread = None
@@ -628,13 +668,13 @@ class MailWindow(QMainWindow):
                 if s and s.uid == sel.uid and s.folder == sel.folder:
                     self.msgs.setCurrentRow(i)
                     break
-        self.statusBar().showMessage(f"Sync problem: {errors}" if errors else
-                                     f"Up to date at {time.strftime('%H:%M')}", 0 if errors else 8000)
+        self.statusBar().showMessage(tr("Sync problem: {errors}", errors=errors) if errors else
+                                     tr("Up to date at {x}", x=time.strftime('%H:%M')), 0 if errors else 8000)
 
     def connection(self, a: mc.Account) -> mc.Connection | None:
         pw = self.secrets.get(a.id)
         if pw is None:
-            QMessageBox.warning(self, "Future Mail", f"No password saved for {a.email}. Open Account settings.")
+            QMessageBox.warning(self, tr("Future Mail"), tr("No password saved for {a_email}. Open Account settings.", a_email=a.email))
             return None
         return mc.Connection(a, pw, self.cache(a))
 
@@ -647,7 +687,7 @@ class MailWindow(QMainWindow):
             fn(con, *args)
             return True
         except (mc.MailError, OSError, Exception) as exc:
-            QMessageBox.warning(self, "Future Mail", f"That didn't work:\n{exc}")
+            QMessageBox.warning(self, tr("Future Mail"), tr("That didn't work:\n{exc}", exc=exc))
             return False
         finally:
             con.close()
@@ -666,13 +706,13 @@ class MailWindow(QMainWindow):
         self.msg, self.msg_key, self.summary = mc.parse(raw), key, s
         m = self.msg
         self.show_reader(True)
-        self.subj.setText(mc.decode_header(m.get("Subject")) or "(no subject)")
+        self.subj.setText(mc.decode_header(m.get("Subject")) or tr("(no subject)"))
         esc = lambda t: t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")  # noqa: E731
         sender = mc.decode_header(m.get("From"))
         when = datetime.fromtimestamp(s.date).strftime("%A %d %B %Y, %H:%M")
         to = mc.decode_header(m.get("To"))
         cc = mc.decode_header(m.get("Cc"))
-        self.meta.setText(f"<b>{esc(sender)}</b><br>To: {esc(to)}" + (f"<br>Cc: {esc(cc)}" if cc else "") +
+        self.meta.setText(tr("<b>{esc_sender}</b><br>To: {esc_to}", esc_sender=esc(sender), esc_to=esc(to)) + (tr("<br>Cc: {esc_cc}", esc_cc=esc(cc)) if cc else "") +
                           f"<br><span style='color:#888'>{when}</span>")
         body, is_html = mc.body_of(m)
         warnings = []
@@ -681,12 +721,10 @@ class MailWindow(QMainWindow):
             clean, blocked = mc.safe_html(body)
             self.body.setHtml(clean)
             if blocked:
-                warnings.append(f"{blocked} picture(s) from the internet were blocked. Pictures in emails can tell "
-                                "the sender when and where you opened them.")
+                warnings.append(tr("{blocked} picture(s) from the internet were blocked. Pictures in emails can tell the sender when and where you opened them.", blocked=blocked))
             if links:
                 shown, target = links[0]
-                self.danger.setText(f"\u26a0 Be careful: a link that says \u201c{shown}\u201d really goes to {target}. "
-                                    "This is a common trick in fake emails.")
+                self.danger.setText(tr("⚠ Be careful: a link that says “{shown}” really goes to {target}. This is a common trick in fake emails.", shown=shown, target=target))
         else:
             links = []
             self.body.setHtml(mc.text_to_html(body))
@@ -695,15 +733,18 @@ class MailWindow(QMainWindow):
         self.banner.setVisible(bool(warnings))
         self.clear_atts()
         for name, ctype, data in mc.attachments_of(m):
-            b = QToolButton(text=f"\U0001f4ce {name}  ({len(data) // 1024 + 1} KB)")
+            b = QToolButton(text=tr("📎 {name}  ({data_1024_1} KB)", name=name, data_1024_1=len(data) // 1024 + 1))
             if mc.risky_attachment(name):
                 b.setText("\u26a0 " + b.text())
                 b.setStyleSheet("color:#8a1c12; border-color:#e6a39a;")
-                b.setToolTip("This kind of file can run programs. Only open it if you were expecting it.")
+                b.setToolTip(tr("This kind of file can run programs. Only open it if you were expecting it."))
+            if mc.too_big_to_check(len(data)):
+                self.mark_unchecked(b, mc.unchecked_text(mc.filecheck.TOO_BIG, name))
             b.setPopupMode(QToolButton.InstantPopup)
             menu = QMenu(b)
-            menu.addAction("Open (scans for viruses first)", lambda n=name, d=data: self.open_attachment(n, d))
-            menu.addAction("Save as\u2026", lambda n=name, d=data: self.save_attachment(n, d))
+            menu.addAction(tr("Open (scans for viruses first)"),
+                           lambda n=name, d=data, b=b: self.open_attachment(n, d, button=b))
+            menu.addAction(tr("Save as\u2026"), lambda n=name, d=data: self.save_attachment(n, d))
             b.setMenu(menu)
             self.atts.insertWidget(self.atts.count() - 1, b)
         if not s.seen:
@@ -725,28 +766,46 @@ class MailWindow(QMainWindow):
             return
         if url.scheme() not in ("http", "https"):
             return
-        if QMessageBox.question(self, "Open link", f"Open this website?\n\n{url.host()}\n\n{url.toString()[:200]}") == QMessageBox.Yes:
+        if QMessageBox.question(self, tr("Open link"), tr("Open this website?\n\n{url_host}\n\n{url_tostring_200}", url_host=url.host(), url_tostring_200=url.toString()[:200])) == QMessageBox.Yes:
             QDesktopServices.openUrl(url)
+
+    @staticmethod
+    def mark_unchecked(b: QToolButton, why: str) -> None:
+        """Put a lasting warning on an attachment that was not (fully) checked for viruses."""
+        if why in b.toolTip():
+            return
+        if not b.text().startswith("\u26a0"):
+            b.setText("\u26a0 " + b.text())
+        b.setStyleSheet("color:#8a1c12; border-color:#e6a39a;")
+        b.setToolTip("\n".join(x for x in (b.toolTip(), why, "Only open it if you trust who sent it.") if x))
 
     def save_attachment(self, name: str, data: bytes, path: str | None = None) -> None:
         if not path:
-            path, _ = QFileDialog.getSaveFileName(self, "Save attachment", str(Path.home() / "Downloads" / name))
+            path, _ = QFileDialog.getSaveFileName(self, tr("Save attachment"), str(Path.home() / "Downloads" / name))
         if path:
             Path(path).write_bytes(data)
 
-    def open_attachment(self, name: str, data: bytes, launch: bool = True) -> tuple[bool, str]:
+    def open_attachment(self, name: str, data: bytes, launch: bool = True,
+                        button: QToolButton | None = None) -> tuple[bool, str]:
         d = Path(tempfile.mkdtemp(prefix="future-mail-"))
         p = d / mc.safe_name(name)
         p.write_bytes(data)
         os.chmod(p, 0o600)
-        clean, info = mc.scan_file(p)
-        if not clean:
-            p.unlink()
-            QMessageBox.critical(self, "Future Mail", f"{name} contains a threat ({info}) and was not opened.")
+        state, info = mc.scan_file(p)
+        if mc.filecheck is not None and state == mc.filecheck.THREAT:
+            p.unlink(missing_ok=True)
+            QMessageBox.critical(self, tr("Future Mail"), tr("{name} contains a threat ({info}) and was not opened.", name=name, info=info))
             return False, info
+        why = mc.unchecked_text(state, name)
+        if why:
+            if button is not None:
+                self.mark_unchecked(button, why)
+            info = why
+            if QMessageBox.warning(self, tr("Future Mail"), tr("{why}\n\nOnly open it if you trust who sent it. Open it anyway?", why=why), QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                p.unlink(missing_ok=True)
+                return False, why
         if mc.risky_attachment(name) and launch:
-            if QMessageBox.warning(self, "Future Mail", f"{name} is a program or script. Opening it could harm your PC "
-                                   "if you weren't expecting it.\n\nOpen it anyway?",
+            if QMessageBox.warning(self, tr("Future Mail"), tr("{name} is a program or script. Opening it could harm your PC if you weren't expecting it.\n\nOpen it anyway?", name=name),
                                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
                 return False, "cancelled"
         if launch:
@@ -770,7 +829,12 @@ class MailWindow(QMainWindow):
                 s.flagged = not s.flagged
         self.msgs.viewport().update()
 
+    def tell_bar(self) -> None:
+        """How many messages in the inboxes are unread, on Future Mail's button on the bar."""
+        badge("future-mail", count=sum(r[3] for a in self.accounts for r in self.cache(a).folders() if r[2] == "inbox"))
+
     def refresh_counts(self) -> None:
+        self.tell_bar()
         a = self.current[0] if self.current else None
         for i in range(self.tree.topLevelItemCount()):
             top = self.tree.topLevelItem(i)
@@ -802,7 +866,7 @@ class MailWindow(QMainWindow):
         m = QMenu(self)
         for name, label, role, _ in self.cache(a).folders():
             if name != self.current[1]:
-                m.addAction(f"{ICONS.get(role, '\U0001f4c1')}  {label}", lambda n=name: self.move_to(n))
+                m.addAction(f"{ICONS.get(role, FOLDER_ICON)}  {label}", lambda n=name: self.move_to(n))
         m.exec(self.cursor().pos())
 
     def move_to(self, target: str) -> None:
@@ -815,22 +879,22 @@ class MailWindow(QMainWindow):
         if not self.selected():
             return
         m = QMenu(self)
-        m.addAction("Reply", lambda: self.reply(False))
-        m.addAction("Reply all", lambda: self.reply(True))
-        m.addAction("Forward", self.forward)
+        m.addAction(tr("Reply"), lambda: self.reply(False))
+        m.addAction(tr("Reply all"), lambda: self.reply(True))
+        m.addAction(tr("Forward"), self.forward)
         m.addSeparator()
-        m.addAction("Mark as read", lambda: self.mark_read(True))
-        m.addAction("Mark as unread", lambda: self.mark_read(False))
-        m.addAction("Star / unstar", self.toggle_star)
-        m.addAction("Move to\u2026", self.move_menu)
+        m.addAction(tr("Mark as read"), lambda: self.mark_read(True))
+        m.addAction(tr("Mark as unread"), lambda: self.mark_read(False))
+        m.addAction(tr("Star / unstar"), self.toggle_star)
+        m.addAction(tr("Move to\u2026"), self.move_menu)
         m.addSeparator()
-        m.addAction("Delete", self.delete_selected)
+        m.addAction(tr("Delete"), self.delete_selected)
         m.exec(self.msgs.mapToGlobal(pos))
 
     # ----- writing -----
     def compose(self, **kw) -> Compose | None:
         if not self.accounts:
-            if QMessageBox.question(self, "Future Mail", "Add an email account first?") == QMessageBox.Yes:
+            if QMessageBox.question(self, tr("Future Mail"), tr("Add an email account first?")) == QMessageBox.Yes:
                 self.add_account()
             if not self.accounts:
                 return None
@@ -869,13 +933,13 @@ class MailWindow(QMainWindow):
     def deliver(self, a: mc.Account, msg) -> tuple[bool, str]:
         pw = self.secrets.get(a.id)
         if pw is None:
-            QMessageBox.warning(self, "Future Mail", f"No password saved for {a.email}.")
+            QMessageBox.warning(self, tr("Future Mail"), tr("No password saved for {a_email}.", a_email=a.email))
             return False, ""
         try:
             mc.send(a, pw, msg, smtp_factory=self.smtp_factory)
         except mc.MailError as exc:
-            if "refused" in str(exc) or "recipient" in str(exc).lower():
-                QMessageBox.warning(self, "Future Mail", str(exc))
+            if isinstance(exc, mc.Refused) or "refused" in str(exc) or "recipient" in str(exc).lower():
+                QMessageBox.warning(self, tr("Future Mail"), str(exc))
                 return False, ""
             self.outbox.add(a.id, msg)
             return True, "You're offline or the server is busy. The message is in the Outbox and will go next time."

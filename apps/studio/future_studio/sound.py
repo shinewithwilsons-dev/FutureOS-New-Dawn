@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Sound: record, edit and mix audio on tracks (.mysound), with effects and export to WAV/FLAC/MP3/Ogg/AAC."""
 from __future__ import annotations
 
@@ -14,6 +15,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDia
                                QFileDialog, QFormLayout, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QMainWindow, QMessageBox, QPushButton, QScrollArea, QScrollBar, QSlider, QToolBar,
                                QVBoxLayout, QWidget)
+from .choice import Choice
+from future_lang import tr as tr_
 
 APP = "Future Sound"
 ACCENT = "#00bfa5"
@@ -51,7 +54,7 @@ class Player(QObject):
         from PySide6.QtMultimedia import QAudio, QAudioFormat, QAudioSink, QMediaDevices
         dev = QMediaDevices.defaultAudioOutput()
         if dev.isNull():
-            self.win.statusBar().showMessage("No speakers or headphones found.", 5000)
+            self.win.statusBar().showMessage(tr_("No speakers or headphones found."), 5000)
             return False
         fmt = QAudioFormat()
         fmt.setSampleRate(RATE)
@@ -62,7 +65,7 @@ class Player(QObject):
         self.io = self.sink.start()
         if self.io is None or self.sink.error() != QAudio.NoError:
             self.sink = None
-            self.win.statusBar().showMessage("The sound output couldn't be started.", 5000)
+            self.win.statusBar().showMessage(tr_("The sound output couldn't be started."), 5000)
             return False
         return True
 
@@ -133,8 +136,8 @@ class Recorder(QObject):
         from PySide6.QtMultimedia import QAudioFormat, QAudioSource, QMediaDevices
         dev = QMediaDevices.defaultAudioInput()
         if dev.isNull():
-            QMessageBox.information(self.win, APP, "No microphone found. Plug one in, or check Control Centre > "
-                                                   "Privacy and security, then try again.")
+            QMessageBox.information(self.win, APP, tr_("No microphone found. Plug one in, or check Control Centre > "
+                                                   "Privacy and security, then try again."))
             return False
         fmt = QAudioFormat()
         fmt.setSampleRate(RATE)
@@ -147,7 +150,7 @@ class Recorder(QObject):
         self.io = self.src.start()
         if self.io is None:
             self.src = None
-            QMessageBox.warning(self.win, APP, "The microphone couldn't be started.")
+            QMessageBox.warning(self.win, APP, tr_("The microphone couldn't be started."))
             return False
         self.buf = bytearray()
         self.timer.start()
@@ -332,17 +335,17 @@ class TrackHeader(QFrame):
             b.setCheckable(True)
             b.setChecked(on)
             b.setFixedSize(24, 22)
-            b.setToolTip(tip)
+            b.setToolTip(tr_(tip))
             top.addWidget(b)
         self.m.toggled.connect(lambda on: self.flag("mute", on))
         self.s.toggled.connect(lambda on: self.flag("solo", on))
         v.addLayout(top)
         row = QHBoxLayout()
-        row.addWidget(QLabel("Vol"))
+        row.addWidget(QLabel(tr_("Vol")))
         self.vol = QSlider(Qt.Horizontal)
         self.vol.setRange(-400, 120)
         self.vol.setValue(round(track.volume_db * 10))
-        self.vol.setToolTip("Track volume (double-click the number to reset)")
+        self.vol.setToolTip(tr_("Track volume (double-click the number to reset)"))
         self.vol_lbl = QLabel()
         self.vol_lbl.setFixedWidth(46)
         self.vol.valueChanged.connect(self.vol_moved)
@@ -351,7 +354,7 @@ class TrackHeader(QFrame):
         row.addWidget(self.vol_lbl)
         v.addLayout(row)
         row = QHBoxLayout()
-        row.addWidget(QLabel("Pan"))
+        row.addWidget(QLabel(tr_("Pan")))
         self.pan = QSlider(Qt.Horizontal)
         self.pan.setRange(-100, 100)
         self.pan.setValue(round(track.pan * 100))
@@ -387,7 +390,7 @@ class TrackHeader(QFrame):
 
     def vol_moved(self, v: int, quiet: bool = False) -> None:
         self.track.volume_db = v / 10
-        self.vol_lbl.setText(f"{v / 10:+.1f} dB")
+        self.vol_lbl.setText(tr_("{v_10:+.1f} dB", v_10=v / 10))
         if not quiet and not self.vol.isSliderDown():
             self.win.changed("Volume")
 
@@ -679,10 +682,10 @@ class EffectDialog(QDialog):
         super().__init__(win)
         self.win, self.fn, self.curve = win, fn, curve
         self.presets = presets or {}
-        self.setWindowTitle(title)
+        self.setWindowTitle(tr_(title))
         v = QVBoxLayout(self)
         if note:
-            lab = QLabel(note)
+            lab = QLabel(tr_(note))
             lab.setWordWrap(True)
             lab.setStyleSheet("color:#aaa;")
             v.addWidget(lab)
@@ -694,7 +697,7 @@ class EffectDialog(QDialog):
         self.fields: dict[str, QWidget] = {}
         for key, label, lo, hi, val, suffix, dec in params:
             if isinstance(lo, list):
-                box = QComboBox()
+                box = Choice()
                 box.addItems(lo)
                 box.setCurrentText(val)
                 box.currentTextChanged.connect(self.use_preset if key == "preset" else self.refresh)
@@ -708,11 +711,11 @@ class EffectDialog(QDialog):
                 sp.setSuffix(suffix)
                 sp.valueChanged.connect(self.refresh)
                 self.fields[key] = sp
-            form.addRow(label, self.fields[key])
+            form.addRow(tr_(label), self.fields[key])
         v.addLayout(form)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText("Apply")
-        self.preview = bb.addButton("▶ Preview", QDialogButtonBox.ActionRole)
+        bb.button(QDialogButtonBox.Ok).setText(tr_("Apply"))
+        self.preview = bb.addButton(tr_("▶ Preview"), QDialogButtonBox.ActionRole)
         self.preview.clicked.connect(self.play_preview)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
@@ -757,28 +760,28 @@ class EffectDialog(QDialog):
 class ExportDialog(QDialog):
     def __init__(self, win: "SoundWindow") -> None:
         super().__init__(win)
-        self.setWindowTitle("Export mix")
+        self.setWindowTitle(tr_("Export mix"))
         f = QFormLayout(self)
-        self.fmt = QComboBox()
+        self.fmt = Choice()
         for suf, (label, _) in A.EXPORT_FORMATS.items():
             self.fmt.addItem(f"{label}  ({suf})", suf)
         self.fmt.setCurrentIndex(2)
-        f.addRow("Format", self.fmt)
-        self.range = QComboBox()
+        f.addRow(tr_("Format"), self.fmt)
+        self.range = Choice()
         self.range.addItems(["Whole session", "Selection only"])
         self.range.setEnabled(bool(win.sel))
         if win.sel:
             self.range.setCurrentIndex(1)
-        f.addRow("What", self.range)
-        self.level = QComboBox()
+        f.addRow(tr_("What"), self.range)
+        self.level = Choice()
         self.level.addItems(["Keep as mixed", "Normalise peaks to -1 dB", "Even loudness for podcasts/streaming",
                              "Even loudness for music"])
-        f.addRow("Level", self.level)
-        self.limit = QCheckBox("Stop clipping (soft limiter at -1 dB)")
+        f.addRow(tr_("Level"), self.level)
+        self.limit = QCheckBox(tr_("Stop clipping (soft limiter at -1 dB)"))
         self.limit.setChecked(True)
         f.addRow("", self.limit)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText("Export…")
+        bb.button(QDialogButtonBox.Ok).setText(tr_("Export…"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         f.addRow(bb)
@@ -829,7 +832,7 @@ class SoundWindow(QMainWindow):
     # ---------------------------------------------------------------- UI
     def _build(self) -> None:
         mb = self.menuBar()
-        fm = mb.addMenu("&File")
+        fm = mb.addMenu(tr_("&File"))
         self._act(fm, "New", self.new_session, QKeySequence.New)
         self._act(fm, "Open…", self.open_dialog, QKeySequence.Open)
         self._act(fm, "Import sound…", self.import_dialog, "Ctrl+I")
@@ -840,7 +843,7 @@ class SoundWindow(QMainWindow):
         fm.addSeparator()
         self._act(fm, "Quit", self.close, QKeySequence.Quit)
 
-        em = mb.addMenu("&Edit")
+        em = mb.addMenu(tr_("&Edit"))
         self._act(em, "Undo", self.undo, QKeySequence.Undo)
         self._act(em, "Redo", self.redo, QKeySequence.Redo)
         em.addSeparator()
@@ -860,7 +863,7 @@ class SoundWindow(QMainWindow):
         self._act(em, "Select nothing", self.select_none, "Escape")
         self._act(em, "Add marker", self.add_marker, "M")
 
-        fx = mb.addMenu("Effe&cts")
+        fx = mb.addMenu(tr_("Effe&cts"))
         self.fx_menu = fx
         for label, fn in (("Amplify…", self.fx_amplify), ("Normalise…", self.fx_normalize),
                           ("Even out loudness…", self.fx_loudness), (None, None),
@@ -881,14 +884,14 @@ class SoundWindow(QMainWindow):
             else:
                 self._act(fx, label, fn)
 
-        tm = mb.addMenu("&Tracks")
+        tm = mb.addMenu(tr_("&Tracks"))
         self._act(tm, "Add track", self.add_track, "Ctrl+T")
         self._act(tm, "Delete track", self.delete_track)
         self._act(tm, "Move track up", lambda: self.move_track(-1))
         self._act(tm, "Move track down", lambda: self.move_track(1))
         self._act(tm, "Mix all tracks into a new track", self.bounce)
 
-        vm = mb.addMenu("&View")
+        vm = mb.addMenu(tr_("&View"))
         self._act(vm, "Zoom in", lambda: self.zoom_by(1.5), QKeySequence.ZoomIn)
         self._act(vm, "Zoom out", lambda: self.zoom_by(1 / 1.5), QKeySequence.ZoomOut)
         self._act(vm, "Show the whole session", self.zoom_fit, "Ctrl+0")
@@ -919,7 +922,7 @@ class SoundWindow(QMainWindow):
         spacer = QWidget()
         spacer.setSizePolicy(spacer.sizePolicy().horizontalPolicy().Expanding, spacer.sizePolicy().verticalPolicy())
         tb.addWidget(spacer)
-        tb.addWidget(QLabel("Zoom "))
+        tb.addWidget(QLabel(tr_("Zoom ")))
         self._tb(tb, "−", "Zoom out", lambda: self.zoom_by(1 / 1.5))
         self._tb(tb, "+", "Zoom in", lambda: self.zoom_by(1.5))
         self._tb(tb, "⤢", "Whole session", self.zoom_fit)
@@ -933,7 +936,7 @@ class SoundWindow(QMainWindow):
         cv.setSpacing(0)
         top = QHBoxLayout()
         top.setSpacing(0)
-        corner = QLabel("  Tracks")
+        corner = QLabel(tr_("  Tracks"))
         corner.setFixedSize(HEAD_W, 26)
         corner.setStyleSheet("background:#1e1e1e; color:#888;")
         top.addWidget(corner)
@@ -965,8 +968,8 @@ class SoundWindow(QMainWindow):
         hb.addWidget(self.hbar)
         cv.addLayout(hb)
         self.setCentralWidget(central)
-        self.hint = QLabel("Drag a sound file onto a track, use File > Import sound, or press ● to record. "
-                           "Drag a clip by its coloured top bar to move it; drag in the waveform to select.")
+        self.hint = QLabel(tr_("Drag a sound file onto a track, use File > Import sound, or press ● to record. "
+                           "Drag a clip by its coloured top bar to move it; drag in the waveform to select."))
         self.statusBar().addWidget(self.hint, 1)
         self.info = QLabel("")
         self.statusBar().addPermanentWidget(self.info)
@@ -985,7 +988,7 @@ class SoundWindow(QMainWindow):
         """)
 
     def _act(self, menu, text, fn, key=None) -> QAction:
-        a = QAction(text, self)
+        a = QAction(tr_(text), self)
         if key:
             a.setShortcut(QKeySequence(key))
         a.triggered.connect(fn)
@@ -993,8 +996,8 @@ class SoundWindow(QMainWindow):
         return a
 
     def _tb(self, tb, text, tip, fn, key=None) -> QAction:
-        a = QAction(text, self)
-        a.setToolTip(tip)
+        a = QAction(tr_(text), self)
+        a.setToolTip(tr_(tip))
         if key:
             a.setShortcut(QKeySequence(key))
             a.setShortcutContext(Qt.WindowShortcut)
@@ -1122,13 +1125,12 @@ class SoundWindow(QMainWindow):
     def update_status(self) -> None:
         if self.sel:
             a, b = self.sel
-            self.sel_label.setText(f"Selection {A.fmt_time(a)} – {A.fmt_time(b)}  ({A.fmt_time(b - a)})")
+            self.sel_label.setText(tr_("Selection {a_fmt_time_a} – {a_fmt_time_b}  ({a_fmt_time_b_a})", a_fmt_time_a=A.fmt_time(a), a_fmt_time_b=A.fmt_time(b), a_fmt_time_b_a=A.fmt_time(b - a)))
         else:
             self.sel_label.setText("")
         s = self.session
         n = sum(len(t.clips) for t in s.tracks)
-        self.info.setText(f"{len(s.tracks)} track{'s' if len(s.tracks) != 1 else ''} · {n} clip{'s' if n != 1 else ''}"
-                          f" · {A.fmt_time(s.length(), False)} · 48 kHz stereo")
+        self.info.setText(tr_("{s_tracks} track{x} · {n} clip{s_if_n_1_else} · {x2} · 48 kHz stereo", s_tracks=len(s.tracks), x='s' if len(s.tracks) != 1 else '', n=n, s_if_n_1_else='s' if n != 1 else '', x2=A.fmt_time(s.length(), False)))
         self.hint.setVisible(n == 0)
 
     def set_playhead(self, t: float, seek: bool = False) -> None:
@@ -1158,7 +1160,7 @@ class SoundWindow(QMainWindow):
     def need_target(self) -> tuple[float, float, list[A.Track]] | None:
         a, b, tracks = self.target()
         if not tracks or b - a <= 0.001:
-            QMessageBox.information(self, APP, "Select some sound first: drag across a waveform, or click a clip.")
+            QMessageBox.information(self, APP, tr_("Select some sound first: drag across a waveform, or click a clip."))
             return None
         return a, b, tracks
 
@@ -1286,7 +1288,7 @@ class SoundWindow(QMainWindow):
     def ok_to_leave(self) -> bool:
         if not self.modified:
             return True
-        r = QMessageBox.question(self, APP, "Save changes to this session first?",
+        r = QMessageBox.question(self, APP, tr_("Save changes to this session first?"),
                                  QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
         if r == QMessageBox.Save:
             return self.save()
@@ -1318,7 +1320,7 @@ class SoundWindow(QMainWindow):
     def open_dialog(self) -> None:
         if not self.ok_to_leave():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Open", str(Path.home() / "Music"),
+        path, _ = QFileDialog.getOpenFileName(self, tr_("Open"), str(Path.home() / "Music"),
                                               f"Future Sound or audio (*.mysound {A.OPEN_FILTER[7:-1]})")
         if path:
             self.open_file(path)
@@ -1343,7 +1345,7 @@ class SoundWindow(QMainWindow):
         return True
 
     def import_dialog(self) -> None:
-        paths, _ = QFileDialog.getOpenFileNames(self, "Import sound", str(Path.home() / "Music"), A.OPEN_FILTER)
+        paths, _ = QFileDialog.getOpenFileNames(self, tr_("Import sound"), str(Path.home() / "Music"), A.OPEN_FILTER)
         self.import_files(paths)
 
     def import_files(self, paths, track: A.Track | None = None, at: float | None = None) -> None:
@@ -1398,7 +1400,7 @@ class SoundWindow(QMainWindow):
 
     def save_as(self) -> bool:
         start = str(self.path or Path.home() / "Music" / "Untitled.mysound")
-        path, _ = QFileDialog.getSaveFileName(self, "Save", start, "Future Sound session (*.mysound)")
+        path, _ = QFileDialog.getSaveFileName(self, tr_("Save"), start, "Future Sound session (*.mysound)")
         if not path:
             return False
         if not path.endswith(".mysound"):
@@ -1411,13 +1413,13 @@ class SoundWindow(QMainWindow):
             self.session.save(path)
         except (A.AudioError, OSError) as e:
             QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, APP, f"Couldn't save: {e}")
+            QMessageBox.warning(self, APP, tr_("Couldn't save: {x}", x=e))
             return False
         QApplication.restoreOverrideCursor()
         self.path = path
         self.modified = False
         self.update_title()
-        self.statusBar().showMessage(f"Saved {path.name}", 4000)
+        self.statusBar().showMessage(tr_("Saved {name}", name=path.name), 4000)
         return True
 
     def render_mix(self, whole: bool, level: int, limiter: bool) -> np.ndarray:
@@ -1435,14 +1437,14 @@ class SoundWindow(QMainWindow):
 
     def export_dialog(self) -> None:
         if self.session.length() <= 0:
-            QMessageBox.information(self, APP, "There's nothing to export yet.")
+            QMessageBox.information(self, APP, tr_("There's nothing to export yet."))
             return
         dlg = ExportDialog(self)
         if not dlg.exec():
             return
         suf = dlg.fmt.currentData()
         stem = self.path.stem if self.path else "Mix"
-        path, _ = QFileDialog.getSaveFileName(self, "Export mix", str(Path.home() / "Music" / (stem + suf)),
+        path, _ = QFileDialog.getSaveFileName(self, tr_("Export mix"), str(Path.home() / "Music" / (stem + suf)),
                                               f"{A.EXPORT_FORMATS[suf][0]} (*{suf})")
         if not path:
             return
@@ -1459,7 +1461,7 @@ class SoundWindow(QMainWindow):
             QMessageBox.warning(self, APP, str(e))
             return False
         QApplication.restoreOverrideCursor()
-        self.statusBar().showMessage(f"Exported {Path(path).name}", 5000)
+        self.statusBar().showMessage(tr_("Exported {path_name}", path_name=Path(path).name), 5000)
         return True
 
     def closeEvent(self, e) -> None:
@@ -1481,7 +1483,7 @@ class SoundWindow(QMainWindow):
         a, b, tracks = t
         self.clipboard = self.session.range_audio(tracks[0], a, b) if len(tracks) == 1 else \
             self.session.mixdown(a, b, tracks)
-        self.statusBar().showMessage(f"Copied {A.fmt_time(b - a)}", 3000)
+        self.statusBar().showMessage(tr_("Copied {a_fmt_time_b_a}", a_fmt_time_b_a=A.fmt_time(b - a)), 3000)
         return True
 
     def paste(self) -> None:
@@ -1542,7 +1544,7 @@ class SoundWindow(QMainWindow):
         tr = self.current_track()
         if not tr:
             return
-        secs, ok = QInputDialog.getDouble(self, APP, "Seconds of silence to insert at the playhead:", 1.0, 0.01, 3600, 2)
+        secs, ok = QInputDialog.getDouble(self, APP, tr_("Seconds of silence to insert at the playhead:"), 1.0, 0.01, 3600, 2)
         if ok:
             self.session.insert_gap(tr, self.playhead, secs)
             self.changed("Insert silence")
@@ -1551,8 +1553,8 @@ class SoundWindow(QMainWindow):
         tr = self.current_track()
         if not tr or not tr.clips:
             return
-        lvl, ok = QInputDialog.getInt(self, APP, "Remove pauses on this track quieter than (dB) and longer than "
-                                                 "0.6 seconds, keeping a short breath:", -45, -80, -10)
+        lvl, ok = QInputDialog.getInt(self, APP, tr_("Remove pauses on this track quieter than (dB) and longer than "
+                                                 "0.6 seconds, keeping a short breath:"), -45, -80, -10)
         if not ok:
             return
         x = self.session.range_audio(tr, 0.0, self.session.length())
@@ -1566,15 +1568,15 @@ class SoundWindow(QMainWindow):
                 removed += tb - ta
         if removed:
             self.changed("Remove silence")
-        self.statusBar().showMessage(f"Removed {A.fmt_time(removed)} of silence" if removed else
-                                     "No long silent gaps found.", 5000)
+        self.statusBar().showMessage(tr_("Removed {x} of silence", x=A.fmt_time(removed)) if removed else
+                                     tr_("No long silent gaps found."), 5000)
 
     def clip_gain(self) -> None:
         sc = self.selected_clip()
         if not sc:
-            QMessageBox.information(self, APP, "Click a clip first.")
+            QMessageBox.information(self, APP, tr_("Click a clip first."))
             return
-        v, ok = QInputDialog.getDouble(self, APP, "Clip volume (dB):", sc[1].gain_db, -60, 24, 1)
+        v, ok = QInputDialog.getDouble(self, APP, tr_("Clip volume (dB):"), sc[1].gain_db, -60, 24, 1)
         if ok:
             sc[1].gain_db = v
             self.changed("Clip volume")
@@ -1610,7 +1612,7 @@ class SoundWindow(QMainWindow):
         tr = self.current_track()
         if not tr:
             return
-        if tr.clips and QMessageBox.question(self, APP, f"Delete the track “{tr.name}” and its sound?") != QMessageBox.Yes:
+        if tr.clips and QMessageBox.question(self, APP, tr_("Delete the track “{tr_name}” and its sound?", tr_name=tr.name)) != QMessageBox.Yes:
             return
         self.session.tracks.remove(tr)
         self.sel = None
@@ -1637,8 +1639,8 @@ class SoundWindow(QMainWindow):
         self.rebuild()
         self.set_current_track(t)
         self.changed("Mix into track")
-        self.statusBar().showMessage("Mixed into a new track; the original tracks are muted (unmute them to undo "
-                                     "or use Edit > Undo).", 8000)
+        self.statusBar().showMessage(tr_("Mixed into a new track; the original tracks are muted (unmute them to undo "
+                                     "or use Edit > Undo)."), 8000)
 
     # ---------------------------------------------------------------- effects
     def apply(self, name: str, fn) -> bool:
@@ -1657,9 +1659,9 @@ class SoundWindow(QMainWindow):
         QApplication.restoreOverrideCursor()
         if n:
             self.changed(name)
-            self.statusBar().showMessage(f"{name} applied", 3000)
+            self.statusBar().showMessage(tr_("{name} applied", name=name), 3000)
         else:
-            self.statusBar().showMessage("There's no sound in the selection.", 4000)
+            self.statusBar().showMessage(tr_("There's no sound in the selection."), 4000)
         return bool(n)
 
     def quick(self, name: str, fn) -> None:
@@ -1755,12 +1757,12 @@ class SoundWindow(QMainWindow):
         except A.AudioError as e:
             QMessageBox.information(self, APP, str(e))
             return
-        self.statusBar().showMessage("Noise learned. Now select what to clean and use Effects > Reduce noise.", 8000)
+        self.statusBar().showMessage(tr_("Noise learned. Now select what to clean and use Effects > Reduce noise."), 8000)
 
     def fx_noise(self) -> None:
         if self.noise_prof is None:
-            QMessageBox.information(self, APP, "First select a moment of just background noise (no voice or music) "
-                                               "and choose Effects > Learn noise from selection.")
+            QMessageBox.information(self, APP, tr_("First select a moment of just background noise (no voice or music) "
+                                               "and choose Effects > Learn noise from selection."))
             return
         prof = self.noise_prof
         self.dialog("Reduce noise", [("amt", "Reduce by", 3, 40, 14, " dB", 0),
@@ -1788,9 +1790,9 @@ class SoundWindow(QMainWindow):
     def fx_tempo(self) -> None:
         sc = self.selected_clip()
         if not sc:
-            QMessageBox.information(self, APP, "Click a clip first; its whole length changes.")
+            QMessageBox.information(self, APP, tr_("Click a clip first; its whole length changes."))
             return
-        pct, ok = QInputDialog.getDouble(self, APP, "Speed (%), pitch stays the same:", 110, 25, 400, 0)
+        pct, ok = QInputDialog.getDouble(self, APP, tr_("Speed (%), pitch stays the same:"), 110, 25, 400, 0)
         if not ok:
             return
         tr, c = sc
@@ -1815,13 +1817,12 @@ class SoundWindow(QMainWindow):
         x = self.session.mixdown(a, min(b, a + 120), tracks)
         f, v = A.spectrum(x)
         dlg = QDialog(self)
-        dlg.setWindowTitle("Frequency analysis")
+        dlg.setWindowTitle(tr_("Frequency analysis"))
         lay = QVBoxLayout(dlg)
         plot = FreqPlot(-100, 0, 240)
         plot.set_curve(f, v)
         lay.addWidget(plot)
-        lay.addWidget(QLabel(f"Peak {A.peak_db(x):.1f} dB · average (RMS) {A.rms_db(x):.1f} dB · "
-                             f"{A.fmt_time(len(x) / RATE)} analysed"))
+        lay.addWidget(QLabel(tr_("Peak {a_peak_db_x:.1f} dB · average (RMS) {a_rms_db_x:.1f} dB · {x} analysed", a_peak_db_x=A.peak_db(x), a_rms_db_x=A.rms_db(x), x=A.fmt_time(len(x) / RATE))))
         bb = QDialogButtonBox(QDialogButtonBox.Close)
         bb.rejected.connect(dlg.reject)
         lay.addWidget(bb)

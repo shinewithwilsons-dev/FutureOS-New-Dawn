@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Vector: the Future Studio illustration app. Drawings are saved as plain SVG."""
 from __future__ import annotations
 
@@ -19,6 +20,9 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QSlider, QSpinBox, QToolBar, QToolButton, QWidget)
 
 from .svgio import Drawing, Gradient, Shape, SvgError, fill_brush, read_svg, solid, write_svg
+from .choice import Choice
+from future_lang import tr as tr_
+from future_lang import tr as tr_
 
 APP = "Future Vector"
 ACCENT = "#f26b3a"
@@ -437,7 +441,7 @@ class Handles(QGraphicsItem):
             if e.modifiers() & Qt.ShiftModifier:
                 ang = round(ang / 15) * 15
             t = QTransform().translate(c.x(), c.y()).rotate(ang).translate(-c.x(), -c.y())
-            self.win.statusBar().showMessage(f"Rotate {ang:.0f}°")
+            self.win.statusBar().showMessage(tr_("Rotate {ang:.0f}°", ang=ang))
         else:
             ax = b.right() if "l" in n else b.left() if "r" in n else b.center().x()
             ay = b.bottom() if "t" in n else b.top() if "b" in n else b.center().y()
@@ -913,9 +917,9 @@ class VectorWindow(QMainWindow):
         grp = QActionGroup(self)
         self.tool_actions = {}
         for key, label, sc, tip in TOOLS:
-            a = QAction(label, self)
+            a = QAction(tr_(label), self)
             a.setCheckable(True)
-            a.setToolTip(tip)
+            a.setToolTip(tr_(tip))
             a.setShortcut(QKeySequence(sc))
             a.triggered.connect(lambda _=False, k=key: self.set_tool(k))
             grp.addAction(a)
@@ -929,7 +933,7 @@ class VectorWindow(QMainWindow):
             tb.addWidget(b)
         sw = QToolButton()
         sw.setText("⇄")
-        sw.setToolTip("Swap fill and stroke (Shift+X)")
+        sw.setToolTip(tr_("Swap fill and stroke (Shift+X)"))
         sw.clicked.connect(self.swap_colours)
         tb.addWidget(sw)
 
@@ -952,31 +956,31 @@ class VectorWindow(QMainWindow):
         self.font_size.setRange(4, 2000)
         self.font_size.setValue(48)
         self.font_size.setSuffix(" px")
-        self.snap_box = QCheckBox("Snap to grid")
+        self.snap_box = QCheckBox(tr_("Snap to grid"))
         self.opt = {}
         for key, label, w in (("sides", "Points / sides", self.sides), ("inner", "Inner radius", self.inner),
                               ("font", "Font", self.font_box), ("fsize", "Size", self.font_size)):
             box = QWidget()
             h = QHBoxLayout(box)
             h.setContentsMargins(8, 0, 8, 0)
-            h.addWidget(QLabel(label + ":"))
+            h.addWidget(QLabel(tr_(label) + ":"))
             h.addWidget(w)
             self.opt[key] = tb.addWidget(box)
         tb.addSeparator()
         tb.addWidget(self.snap_box)
 
     def _props_dock(self) -> None:
-        dock = QDockWidget("Appearance", self)
+        dock = QDockWidget(tr_("Appearance"), self)
         w = QWidget()
         f = QFormLayout(w)
         self.p_fill = QToolButton()
         self.p_fill.clicked.connect(lambda: self.choose_colour("fill"))
-        self.p_fill_none = QCheckBox("None")
+        self.p_fill_none = QCheckBox(tr_("None"))
         self.p_fill_none.toggled.connect(lambda on: self.set_style(fill=None) if on else
                                          self.set_style(fill=self.fill or "#c0603a"))
         self.p_stroke = QToolButton()
         self.p_stroke.clicked.connect(lambda: self.choose_colour("stroke"))
-        self.p_stroke_none = QCheckBox("None")
+        self.p_stroke_none = QCheckBox(tr_("None"))
         self.p_stroke_none.toggled.connect(lambda on: self.set_style(stroke=None) if on else
                                            self.set_style(stroke=self.stroke or "#222222"))
         self.p_width = QDoubleSpinBox()
@@ -990,24 +994,24 @@ class VectorWindow(QMainWindow):
         self.p_op.setValue(100)
         self.p_op.sliderReleased.connect(lambda: self.set_opacity(self.p_op.value() / 100))
         self.p_grad = QToolButton()
-        self.p_grad.setText("Gradient…")
-        self.p_grad.setToolTip("Fill shapes and text with a linear or radial gradient")
+        self.p_grad.setText(tr_("Gradient…"))
+        self.p_grad.setToolTip(tr_("Fill shapes and text with a linear or radial gradient"))
         self.p_grad.clicked.connect(lambda: self.gradient_dialog("fill"))
         self.p_sgrad = QToolButton()
-        self.p_sgrad.setText("Gradient…")
-        self.p_sgrad.setToolTip("Give the outline a linear or radial gradient")
+        self.p_sgrad.setText(tr_("Gradient…"))
+        self.p_sgrad.setToolTip(tr_("Give the outline a linear or radial gradient"))
         self.p_sgrad.clicked.connect(lambda: self.gradient_dialog("stroke"))
-        f.addRow("Fill:", _hrow(self.p_fill, self.p_fill_none))
+        f.addRow(tr_("Fill:"), _hrow(self.p_fill, self.p_fill_none))
         f.addRow("", _hrow(self.p_grad))
-        f.addRow("Stroke:", _hrow(self.p_stroke, self.p_stroke_none))
+        f.addRow(tr_("Stroke:"), _hrow(self.p_stroke, self.p_stroke_none))
         f.addRow("", _hrow(self.p_sgrad))
-        f.addRow("Stroke width:", self.p_width)
-        f.addRow("Opacity:", self.p_op)
+        f.addRow(tr_("Stroke width:"), self.p_width)
+        f.addRow(tr_("Opacity:"), self.p_op)
         self.geo_lab = QLabel()
         f.addRow(self.geo_lab)
         dock.setWidget(w)
         self.addDockWidget(Qt.RightDockWidgetArea, dock)
-        od = QDockWidget("Objects", self)
+        od = QDockWidget(tr_("Objects"), self)
         self.obj_list = QListWidget()
         self.obj_list.itemClicked.connect(self._obj_clicked)
         self.obj_list.itemDoubleClicked.connect(lambda _: self.rename())
@@ -1019,11 +1023,11 @@ class VectorWindow(QMainWindow):
         mb = self.menuBar()
 
         def add(menu, text, fn, key=None):
-            a = menu.addAction(text, fn)
+            a = menu.addAction(tr_(text), fn)
             if key:
                 a.setShortcut(QKeySequence(key))
             return a
-        m = mb.addMenu("&File")
+        m = mb.addMenu(tr_("&File"))
         add(m, "New…", self.new, QKeySequence.New)
         add(m, "Open…", self.open, QKeySequence.Open)
         add(m, "Place Picture…", self.place, "Ctrl+Shift+P")
@@ -1035,7 +1039,7 @@ class VectorWindow(QMainWindow):
         m.addSeparator()
         add(m, "Document Setup…", self.setup)
         add(m, "Close", self.close, QKeySequence.Close)
-        m = mb.addMenu("&Edit")
+        m = mb.addMenu(tr_("&Edit"))
         add(m, "Undo", self.undo, QKeySequence.Undo)
         add(m, "Redo", self.redo, "Ctrl+Shift+Z")
         add(m, "Redo", self.redo, "Ctrl+Y").setVisible(False)
@@ -1048,7 +1052,7 @@ class VectorWindow(QMainWindow):
         m.addSeparator()
         add(m, "Select All", self.select_all, QKeySequence.SelectAll)
         add(m, "Deselect", lambda: self.scene.clearSelection(), "Ctrl+Shift+A")
-        m = mb.addMenu("&Object")
+        m = mb.addMenu(tr_("&Object"))
         add(m, "Group", self.group, "Ctrl+G")
         add(m, "Ungroup", self.ungroup, "Ctrl+Shift+G")
         m.addSeparator()
@@ -1057,13 +1061,13 @@ class VectorWindow(QMainWindow):
         add(m, "Send Backward", lambda: self.arrange("down"), "Ctrl+[")
         add(m, "Send to Back", lambda: self.arrange("back"), "Ctrl+Shift+[")
         m.addSeparator()
-        tr = m.addMenu("Transform")
+        tr = m.addMenu(tr_("Transform"))
         add(tr, "Rotate 90° Clockwise", lambda: self.transform_sel(rotate=90))
         add(tr, "Rotate 90° Anticlockwise", lambda: self.transform_sel(rotate=-90))
         add(tr, "Rotate…", self.rotate_dialog)
         add(tr, "Flip Horizontal", lambda: self.transform_sel(flip="h"))
         add(tr, "Flip Vertical", lambda: self.transform_sel(flip="v"))
-        al = m.addMenu("Align")
+        al = m.addMenu(tr_("Align"))
         for text, how in (("Left", "left"), ("Centre", "hcenter"), ("Right", "right"), ("Top", "top"),
                           ("Middle", "vcenter"), ("Bottom", "bottom"), ("Distribute Horizontally", "hdist"),
                           ("Distribute Vertically", "vdist")):
@@ -1071,14 +1075,14 @@ class VectorWindow(QMainWindow):
         m.addSeparator()
         add(m, "Create Outlines (text to paths)", self.outline_text, "Ctrl+Shift+O")
         add(m, "Outline Stroke", self.outline_stroke)
-        m = mb.addMenu("&Path")
+        m = mb.addMenu(tr_("&Path"))
         add(m, "Unite", lambda: self.boolean("unite"), "Ctrl+Alt+U")
         add(m, "Minus Front", lambda: self.boolean("subtract"), "Ctrl+Alt+M")
         add(m, "Intersect", lambda: self.boolean("intersect"), "Ctrl+Alt+I")
         add(m, "Exclude", lambda: self.boolean("exclude"), "Ctrl+Alt+X")
         m.addSeparator()
         add(m, "Simplify", self.simplify_paths)
-        m = mb.addMenu("&View")
+        m = mb.addMenu(tr_("&View"))
         add(m, "Zoom In", lambda: self.view.zoom_by(1.25), QKeySequence.ZoomIn)
         add(m, "Zoom Out", lambda: self.view.zoom_by(0.8), QKeySequence.ZoomOut)
         add(m, "Fit Artboard", self.view.fit, "Ctrl+0")
@@ -1117,7 +1121,7 @@ class VectorWindow(QMainWindow):
     def set_board(self, w: float, h: float) -> None:
         self.board.setRect(0, 0, w, h)
         self.scene.setSceneRect(QRectF(-w, -h, w * 3, h * 3))
-        self.size_lab.setText(f"Artboard {w:.0f} × {h:.0f} px")
+        self.size_lab.setText(tr_("Artboard {w:.0f} × {h:.0f} px", w=w, h=h))
 
     def objects(self) -> list:
         return sorted((i for i in self.scene.items() if is_obj(i) and _top(i)), key=lambda i: i.zValue())
@@ -1137,7 +1141,7 @@ class VectorWindow(QMainWindow):
             self.view.finish_pen()
         self.tool = key
         self.tool_actions[key].setChecked(True)
-        self.tool_lab.setText("  " + next(t[3] for t in TOOLS if t[0] == key).split(" (")[0].split(":")[0])
+        self.tool_lab.setText("  " + tr_(next(t[3] for t in TOOLS if t[0] == key).split(" (")[0].split(":")[0]))
         for k, a in self.opt.items():
             a.setVisible({"sides": key in ("polygon", "star"), "inner": key == "star",
                           "font": key == "text", "fsize": key == "text"}[k])
@@ -1161,10 +1165,10 @@ class VectorWindow(QMainWindow):
                 f"background:qlineargradient(x1:0,y1:1,x2:1,y2:0,stop:0.45 white,stop:0.5 red,stop:0.55 white);border:2px solid {border};"
         self.fill_btn.setStyleSheet(css(self.fill, "#ddd"))
         desc = (f"{self.fill.kind} gradient" if isinstance(self.fill, Gradient) else self.fill) or "none"
-        self.fill_btn.setToolTip(f"Fill {desc}")
+        self.fill_btn.setToolTip(tr_("Fill {desc}", desc=desc))
         self.stroke_btn.setStyleSheet(css(self.stroke, "#777"))
         sdesc = (f"{self.stroke.kind} gradient" if isinstance(self.stroke, Gradient) else self.stroke) or "none"
-        self.stroke_btn.setToolTip(f"Stroke {sdesc}")
+        self.stroke_btn.setToolTip(tr_("Stroke {sdesc}", sdesc=sdesc))
         for b, c in ((self.p_fill, self.fill), (self.p_stroke, self.stroke)):
             b.setFixedSize(60, 22)
             b.setStyleSheet(css(c, "#888"))
@@ -1198,7 +1202,7 @@ class VectorWindow(QMainWindow):
         sel = set(map(id, self.selected()))
         for it in reversed(self.objects()):
             kind = {VPath: "Path", VText: "Text", VImage: "Picture", VGroup: "Group"}[type(it)]
-            label = it.name or (f"Text: {it.toPlainText()[:20]}" if isinstance(it, VText) else kind)
+            label = it.name or (tr_("Text: {x}", x=it.toPlainText()[:20]) if isinstance(it, VText) else kind)
             li = QListWidgetItem(label)
             li.setData(Qt.UserRole, id(it))
             self.obj_list.addItem(li)
@@ -1316,7 +1320,7 @@ class VectorWindow(QMainWindow):
 
     def place(self, path: str | None = None) -> None:
         if not path:
-            path, _ = QFileDialog.getOpenFileName(self, "Place Picture", str(Path.home() / "Pictures"),
+            path, _ = QFileDialog.getOpenFileName(self, tr_("Place Picture"), str(Path.home() / "Pictures"),
                                                   "Pictures (*.png *.jpg *.jpeg *.gif *.bmp *.webp *.svg)")
         if not path:
             return
@@ -1334,7 +1338,7 @@ class VectorWindow(QMainWindow):
             return
         img = QImage.fromData(data)
         if img.isNull():
-            QMessageBox.warning(self, APP, "That picture could not be read.")
+            QMessageBox.warning(self, APP, tr_("That picture could not be read."))
             return
         r = self.board.rect()
         s = min(1.0, r.width() * 0.8 / img.width(), r.height() * 0.8 / img.height())
@@ -1370,7 +1374,7 @@ class VectorWindow(QMainWindow):
 
     def gradient_dialog(self, which: str = "fill") -> None:
         d = GradientDialog(self, self.fill if which == "fill" else self.stroke)
-        d.setWindowTitle("Fill gradient" if which == "fill" else "Outline gradient")
+        d.setWindowTitle(tr_("Fill gradient") if which == "fill" else tr_("Outline gradient"))
         if d.exec() == QDialog.Accepted:
             g = d.result_gradient()
             self.set_style(**({"fill": g} if which == "fill" else {"stroke": g, "width": self.stroke_w or 2.0}))
@@ -1464,7 +1468,7 @@ class VectorWindow(QMainWindow):
         sel = self.selected()
         if len(sel) != 1:
             return
-        name, ok = QInputDialog.getText(self, "Rename", "Name:", text=sel[0].name)
+        name, ok = QInputDialog.getText(self, tr_("Rename"), tr_("Name:"), text=sel[0].name)
         if ok:
             self.snapshot()
             sel[0].name = name.strip()
@@ -1556,7 +1560,7 @@ class VectorWindow(QMainWindow):
         self.changed()
 
     def rotate_dialog(self) -> None:
-        a, ok = QInputDialog.getDouble(self, "Rotate", "Angle (degrees, clockwise):", 45, -360, 360, 1)
+        a, ok = QInputDialog.getDouble(self, tr_("Rotate"), tr_("Angle (degrees, clockwise):"), 45, -360, 360, 1)
         if ok:
             self.transform_sel(rotate=a)
 
@@ -1630,7 +1634,7 @@ class VectorWindow(QMainWindow):
     def boolean(self, op: str) -> None:
         sel = sorted([p for p in self.selected() if isinstance(p, VPath)], key=lambda i: i.zValue())
         if len(sel) < 2:
-            self.statusBar().showMessage("Select two or more shapes first", 3000)
+            self.statusBar().showMessage(tr_("Select two or more shapes first"), 3000)
             return
         self.snapshot()
         bottom = sel[0]
@@ -1683,9 +1687,9 @@ class VectorWindow(QMainWindow):
     # ---- files -------------------------------------------------------------
     def new(self) -> None:
         d = QDialog(self)
-        d.setWindowTitle("New Drawing")
+        d.setWindowTitle(tr_("New Drawing"))
         f = QFormLayout(d)
-        preset = QComboBox()
+        preset = Choice()
         preset.addItems(list(SIZES))
         w, h = QSpinBox(), QSpinBox()
         for s in (w, h):
@@ -1694,10 +1698,10 @@ class VectorWindow(QMainWindow):
         preset.currentTextChanged.connect(lambda t: (w.setValue(SIZES[t][0]), h.setValue(SIZES[t][1])))
         w.setValue(794)
         h.setValue(1123)
-        bg = QCheckBox("Transparent background")
-        f.addRow("Preset:", preset)
-        f.addRow("Width:", w)
-        f.addRow("Height:", h)
+        bg = QCheckBox(tr_("Transparent background"))
+        f.addRow(tr_("Preset:"), preset)
+        f.addRow(tr_("Width:"), w)
+        f.addRow(tr_("Height:"), h)
         f.addRow(bg)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(d.accept)
@@ -1713,10 +1717,10 @@ class VectorWindow(QMainWindow):
 
     def setup(self) -> None:
         r = self.board.rect()
-        w, ok = QInputDialog.getInt(self, "Document Setup", "Artboard width (px):", int(r.width()), 1, 20000)
+        w, ok = QInputDialog.getInt(self, tr_("Document Setup"), tr_("Artboard width (px):"), int(r.width()), 1, 20000)
         if not ok:
             return
-        h, ok = QInputDialog.getInt(self, "Document Setup", "Artboard height (px):", int(r.height()), 1, 20000)
+        h, ok = QInputDialog.getInt(self, tr_("Document Setup"), tr_("Artboard height (px):"), int(r.height()), 1, 20000)
         if ok:
             self.snapshot()
             self.set_board(w, h)
@@ -1724,7 +1728,7 @@ class VectorWindow(QMainWindow):
             self.view.fit()
 
     def open(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Open", str(Path.home() / "Pictures"), "SVG drawings (*.svg)")
+        path, _ = QFileDialog.getOpenFileName(self, tr_("Open"), str(Path.home() / "Pictures"), "SVG drawings (*.svg)")
         if not path:
             return
         if self.path is None and not self.modified and not self.objects():
@@ -1739,7 +1743,7 @@ class VectorWindow(QMainWindow):
         try:
             d = read_svg(p.read_bytes())
         except (SvgError, OSError) as exc:
-            QMessageBox.warning(self, APP, f"Could not open {p.name}:\n{exc}")
+            QMessageBox.warning(self, APP, tr_("Could not open {name}:\n{exc}", name=p.name, exc=exc))
             return False
         self.load_drawing(d)
         self.path = p
@@ -1754,7 +1758,7 @@ class VectorWindow(QMainWindow):
 
     def save_as(self) -> bool:
         start = str(self.path or Path.home() / "Pictures" / (self.untitled + ".svg"))
-        path, _ = QFileDialog.getSaveFileName(self, "Save As", start, "SVG drawing (*.svg)")
+        path, _ = QFileDialog.getSaveFileName(self, tr_("Save As"), start, "SVG drawing (*.svg)")
         if not path:
             return False
         p = Path(path)
@@ -1769,12 +1773,12 @@ class VectorWindow(QMainWindow):
             tmp.write_text(write_svg(self.drawing()), encoding="utf-8")
             tmp.replace(p)
         except OSError as exc:
-            QMessageBox.warning(self, APP, f"Could not save {p.name}:\n{exc}")
+            QMessageBox.warning(self, APP, tr_("Could not save {name}:\n{exc}", name=p.name, exc=exc))
             return False
         self.path = p
         self.modified = False
         self._title()
-        self.statusBar().showMessage(f"Saved {p}", 4000)
+        self.statusBar().showMessage(tr_("Saved {x}", x=p), 4000)
         return True
 
     def render_image(self, scale: float = 1.0) -> QImage:
@@ -1805,21 +1809,21 @@ class VectorWindow(QMainWindow):
     def export_png(self, path: str | None = None, scale: float | None = None) -> bool:
         if not path:
             start = str(Path.home() / "Pictures" / ((self.path.stem if self.path else self.untitled) + ".png"))
-            path, _ = QFileDialog.getSaveFileName(self, "Export PNG", start, "PNG (*.png)")
+            path, _ = QFileDialog.getSaveFileName(self, tr_("Export PNG"), start, "PNG (*.png)")
             if not path:
                 return False
         if scale is None:
-            scale, ok = QInputDialog.getDouble(self, "Export PNG", "Scale (1 = artboard size):", 2, 0.1, 16, 1)
+            scale, ok = QInputDialog.getDouble(self, tr_("Export PNG"), tr_("Scale (1 = artboard size):"), 2, 0.1, 16, 1)
             if not ok:
                 return False
         ok = self.render_image(scale).save(path)
-        self.statusBar().showMessage(f"Exported {path}" if ok else "Export failed", 4000)
+        self.statusBar().showMessage(tr_("Exported {x}", x=path) if ok else tr_("Export failed"), 4000)
         return ok
 
     def export_pdf(self, path: str | None = None) -> bool:
         if not path:
             start = str(Path.home() / "Documents" / ((self.path.stem if self.path else self.untitled) + ".pdf"))
-            path, _ = QFileDialog.getSaveFileName(self, "Export PDF", start, "PDF (*.pdf)")
+            path, _ = QFileDialog.getSaveFileName(self, tr_("Export PDF"), start, "PDF (*.pdf)")
             if not path:
                 return False
         r = self.board.rect()
@@ -1831,12 +1835,12 @@ class VectorWindow(QMainWindow):
         target = QRectF(pr.pageRect(QPrinter.DevicePixel))
         target.moveTo(0, 0)
         self._render(pr, r, target)
-        self.statusBar().showMessage(f"Exported {path}", 4000)
+        self.statusBar().showMessage(tr_("Exported {x}", x=path), 4000)
         return True
 
     def closeEvent(self, e) -> None:
         if self.modified:
-            r = QMessageBox.question(self, APP, f"Save changes to {self.path.name if self.path else self.untitled}?",
+            r = QMessageBox.question(self, APP, tr_("Save changes to {x}?", x=self.path.name if self.path else self.untitled),
                                      QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
             if r == QMessageBox.Cancel or (r == QMessageBox.Save and not self.save()):
                 e.ignore()
@@ -1856,21 +1860,21 @@ class GradientDialog(QDialog):
 
     def __init__(self, parent, current) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Gradient")
+        self.setWindowTitle(tr_("Gradient"))
         g = current if isinstance(current, Gradient) else None
         base = solid(current) or "#c0603a"
         # with no gradient yet, start from the current colour fading to a lighter shade of it
         self.cols = [g.first() if g else base, g.stops[len(g.stops) // 2][1] if g and len(g.stops) > 2
                      else lighter(base, 0.3), g.last() if g else lighter(base)]
         f = QFormLayout(self)
-        self.kind = QComboBox()
+        self.kind = Choice()
         self.kind.addItems(["Linear", "Radial"])
         self.kind.setCurrentIndex(1 if g and g.kind == "radial" else 0)
         self.angle = QSpinBox()
         self.angle.setRange(-180, 180)
         self.angle.setSuffix("°")
         self.angle.setValue(round(g.angle) if g and g.kind == "linear" else 90)
-        self.use_mid = QCheckBox("Middle colour")
+        self.use_mid = QCheckBox(tr_("Middle colour"))
         self.use_mid.setChecked(bool(g and len(g.stops) > 2))
         self.btns = []
         for k in range(3):
@@ -1879,19 +1883,19 @@ class GradientDialog(QDialog):
             b.clicked.connect(lambda _=False, k=k: self._pick(k))
             self.btns.append(b)
         rev = QToolButton()
-        rev.setText("⇄ Reverse")
+        rev.setText(tr_("⇄ Reverse"))
         rev.clicked.connect(self._reverse)
         light = QToolButton()
-        light.setText("Lighter shade")
-        light.setToolTip("Make the end colour a lighter shade of the start colour")
+        light.setText(tr_("Lighter shade"))
+        light.setToolTip(tr_("Make the end colour a lighter shade of the start colour"))
         light.clicked.connect(self._lighter)
         self.preview = QLabel()
         self.preview.setFixedSize(260, 120)
-        f.addRow("Type:", self.kind)
-        f.addRow("Angle:", self.angle)
-        f.addRow("Start:", self.btns[0])
+        f.addRow(tr_("Type:"), self.kind)
+        f.addRow(tr_("Angle:"), self.angle)
+        f.addRow(tr_("Start:"), self.btns[0])
         f.addRow(self.use_mid, self.btns[1])
-        f.addRow("End:", _hrow(self.btns[2], rev, light))
+        f.addRow(tr_("End:"), _hrow(self.btns[2], rev, light))
         f.addRow(self.preview)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)

@@ -1,6 +1,7 @@
-"""Future Link: phones and tablets alongside Future OS.
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+"""Future Link: phones and tablets alongside FutureOS New Dawn.
 
-Built on KDE Connect (installed with Future OS; the phone or tablet runs the free "KDE Connect" app).
+Built on KDE Connect (installed with FutureOS New Dawn; the phone or tablet runs the free "KDE Connect" app).
 This module wraps `kdeconnect-cli` and adds Ultron shortcuts: the phone can run a fixed list of
 Future Link commands on the PC, and the answer comes back to the phone as a notification.
 Nothing here opens new network ports or lets the phone run anything outside that list.
@@ -15,6 +16,7 @@ import subprocess
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
+from future_lang import tr
 
 CLI = "kdeconnect-cli"
 # KDE Connect's own ports (LAN discovery and transfers); opened for the local network only
@@ -25,7 +27,7 @@ class Runner:
     """Runs commands; tests swap in a fake."""
     def run(self, cmd: list[str], timeout: float = 20) -> tuple[int, str]:
         if not shutil.which(cmd[0]):
-            return 127, f"{cmd[0]} is not installed"
+            return 127, tr("{cmd_0} is not installed", cmd_0=cmd[0])
         try:
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
             return p.returncode, (p.stdout + p.stderr).strip()
@@ -107,8 +109,8 @@ class Link:
     SHORTCUTS = {
         "brief": "Ultron: my day",
         "clipboard": "Ultron: explain what I copied",
-        "status": "Future OS: is my PC OK?",
-        "lock": "Future OS: lock my PC",
+        "status": "FutureOS New Dawn: is my PC OK?",
+        "lock": "FutureOS New Dawn: lock my PC",
     }
 
     def _runcommand_file(self, dev: str) -> Path:
@@ -162,7 +164,7 @@ def pc_status(r: Runner) -> str:
     parts.append(f"disk {round(st.used * 100 / st.total)}% full")
     code, out = r.run(["apt", "list", "--upgradable"], timeout=30)
     n = sum("[upgradable from" in l for l in out.splitlines()) if code == 0 else 0
-    parts.append(f"{n} update{'s' if n != 1 else ''} waiting" if n else "up to date")
+    parts.append(tr("{n} update{s_if} waiting", n=n, s_if='s' if n != 1 else '') if n else "up to date")
     return "Your PC: " + ", ".join(parts) + "."
 
 

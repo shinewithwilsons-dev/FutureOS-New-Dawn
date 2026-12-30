@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 # remove build-time download helpers
 rm -f /root/.wgetrc /usr/local/bin/wget
 rm -rf /root/fw-cache

@@ -1,8 +1,9 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """The Future Shield vault: a quarantine for infected files.
 
 A file put in the vault is moved out of the user's folders and scrambled (XOR with a random
 key), so it can neither run nor be opened by accident. It can be restored to where it came
-from, or deleted for good. On Future OS the vault lives in /var/lib/future-shield/vault and is
+from, or deleted for good. On FutureOS New Dawn the vault lives in /var/lib/future-shield/vault and is
 only touched by the root helper (future_shield.helper); every item records the user it belongs to.
 
 Layout:
@@ -22,6 +23,7 @@ import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from future_lang import tr
 
 MAX_FILE_BYTES = 4 * 1024 ** 3          # 4 GB: bigger "files" are refused (use delete instead)
 CHUNK = 1024 * 1024
@@ -128,14 +130,14 @@ class Vault:
     def get(self, item_id: str, owner_uid: int | None = None) -> VaultItem:
         item = self._load(item_id)
         if owner_uid is not None and owner_uid != 0 and item.owner_uid != owner_uid:
-            raise VaultError("That item belongs to another user.")
+            raise VaultError(tr("That item belongs to another user."))
         return item
 
     def _dir(self, item_id: str) -> Path:
         try:
             uuid.UUID(item_id)
         except ValueError:
-            raise VaultError("Unknown vault item.") from None
+            raise VaultError(tr("Unknown vault item.")) from None
         return self.items_dir / item_id
 
     def _load(self, item_id: str) -> VaultItem:
@@ -144,7 +146,7 @@ class Vault:
             meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
             return VaultItem(**meta)
         except (OSError, ValueError, TypeError) as exc:
-            raise VaultError("Unknown or damaged vault item.") from exc
+            raise VaultError(tr("Unknown or damaged vault item.")) from exc
 
     # ----------------------------------------------------------------- actions
     def add(self, path: Path, threat: str, owner_uid: int | None = None, note: str = "") -> VaultItem:
@@ -153,15 +155,15 @@ class Vault:
         try:
             st = os.lstat(path)
         except FileNotFoundError:
-            raise VaultError(f"{path} no longer exists.") from None
+            raise VaultError(tr("{x} no longer exists.", x=path)) from None
         if stat.S_ISLNK(st.st_mode):
-            raise VaultError(f"{path} is a shortcut (symlink); remove it instead.")
+            raise VaultError(tr("{x} is a shortcut (symlink); remove it instead.", x=path))
         if not stat.S_ISREG(st.st_mode):
-            raise VaultError(f"{path} is not a regular file.")
+            raise VaultError(tr("{x} is not a regular file.", x=path))
         if st.st_size > MAX_FILE_BYTES:
-            raise VaultError(f"{path} is too large for the vault; delete it instead.")
+            raise VaultError(tr("{x} is too large for the vault; delete it instead.", x=path))
         if owner_uid is not None and owner_uid != 0 and getattr(st, "st_uid", owner_uid) != owner_uid:
-            raise VaultError(f"{path} belongs to another user.")
+            raise VaultError(tr("{x} belongs to another user.", x=path))
         self.ensure()
         item_id = str(uuid.uuid4())
         d = self.items_dir / item_id
@@ -177,8 +179,7 @@ class Vault:
         except PermissionError as exc:
             shutil.rmtree(d, ignore_errors=True)
             if exc.errno in (errno.EPERM, errno.EACCES):
-                raise VaultError(f"{path} is being blocked by real-time protection or permissions. "
-                                 "Use Delete instead.") from None
+                raise VaultError(tr("{x} is being blocked by real-time protection or permissions. Use Delete instead.", x=path)) from None
             raise
         except BaseException:
             shutil.rmtree(d, ignore_errors=True)
@@ -193,7 +194,7 @@ class Vault:
             os.unlink(path)
         except OSError as exc:
             shutil.rmtree(d, ignore_errors=True)
-            raise VaultError(f"Could not remove {path} from its folder: {exc.strerror}") from None
+            raise VaultError(tr("Could not remove {x} from its folder: {exc_strerror}", x=path, exc_strerror=exc.strerror)) from None
         return item
 
     def restore(self, item_id: str, owner_uid: int | None = None, dest: Path | None = None,
@@ -201,16 +202,16 @@ class Vault:
         item = self.get(item_id, owner_uid)
         target = Path(os.path.abspath(dest or item.original_path))
         if os.path.lexists(target) and not overwrite:
-            raise VaultError(f"{target} already exists. Choose another place to restore it.")
+            raise VaultError(tr("{target} already exists. Choose another place to restore it.", target=target))
         if not target.parent.is_dir():
-            raise VaultError(f"The folder {target.parent} no longer exists.")
+            raise VaultError(tr("The folder {target_parent} no longer exists.", target_parent=target.parent))
         tmp = target.with_name(f".{target.name}.future-shield-restore")
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
             with open(self._dir(item_id) / "data", "rb") as src, os.fdopen(fd, "wb") as dst:
                 digest = _unxor_stream(src, dst, bytes.fromhex(item.key))
             if digest != item.sha256:
-                raise VaultError("The vault copy is damaged; it was not restored.")
+                raise VaultError(tr("The vault copy is damaged; it was not restored."))
             if os.name == "posix":
                 if item.owner_uid >= 0:
                     os.chown(tmp, item.owner_uid, item.owner_gid if item.owner_gid >= 0 else -1)

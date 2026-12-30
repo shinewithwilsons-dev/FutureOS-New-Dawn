@@ -1,0 +1,23 @@
+## 19. Licences and credits
+
+- FutureOS New Dawn is built on free and open-source software, including:
+  - Debian
+  - KDE Plasma and KDE Connect
+  - Qt and PySide6
+  - ClamAV
+  - Wine
+  - FFmpeg
+  - Ollama
+  - Goose (Apache-2.0), Ultron's engine
+  - Oxanium (SIL Open Font License), the command screen's font
+  - sherpa-onnx (Apache-2.0), Moonshine and Silero VAD (MIT), Piper voices trained on public-domain LibriVox recordings, and eSpeak NG (GPL-3.0), for talking to Ultron
+  - Cockpit
+  - yt-dlp and Mutagen (Future Music)
+  - many others
+- The full list for the office apps is in `/usr/share/doc/future-office/THIRD-PARTY-LICENSES`.
+- Each keeps its own licence. You can see them in `/usr/share/doc/` on an installed system.
+- Future Copy, Future Archive and Future Shield contain small parts written by others, under permissive licences. They are listed in `THIRD-PARTY-LICENSES` in `/usr/share/doc/future-copy/`, `/usr/share/doc/future-archive/` and `/usr/share/doc/future-shield/`.
+- Future PDF's advanced editing uses PyMuPDF, which is licensed under the AGPL.
+- Future Music's free albums come from the Internet Archive, radio stations from radio-browser.info, and lyrics from LRCLIB. Podcasts are found with the free iTunes directory and played from their own feeds.
+- Steam is installed only when you choose **Get Steam**, and is covered by Valve's own terms.
+- FutureOS New Dawn is not connected with Microsoft, Apple, Google or Adobe. Names of other products are used only to describe compatibility.

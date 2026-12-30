@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "future-chat"
+version = "0.1.0"
+description = "Ultron Chat: a private chat app for Ultron, the FutureOS New Dawn assistant"
+requires-python = ">=3.11"
+license = {text = "GPL-3.0-or-later"}
+dependencies = ["PySide6>=6.5"]
+
+[project.gui-scripts]
+future-ultron-chat = "future_chat.app:main"
+
+[tool.setuptools.packages.find]
+include = ["future_chat*"]

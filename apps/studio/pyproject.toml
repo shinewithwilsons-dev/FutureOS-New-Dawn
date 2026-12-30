@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "future-studio"
 version = "0.9.0"
-description = "Future Studio for Future OS: Future Photo (photo editor), Future Vector (illustration, SVG), Future Cut (video editor), Future PDF, Future Layout (page layout) and Future Sound (audio)"
+description = "Future Studio for FutureOS New Dawn: Future Photo (photo editor), Future Vector (illustration, SVG), Future Cut (video editor), Future PDF, Future Layout (page layout) and Future Sound (audio)"
 requires-python = ">=3.11"
 license = {text = "GPL-3.0-or-later AND AGPL-3.0-only (Future PDF uses PyMuPDF)"}
 dependencies = ["PySide6>=6.5", "numpy>=1.24", "Pillow>=10", "pypdf>=5.1", "reportlab>=4", "pymupdf>=1.24", "scipy>=1.11", "opencv-python-headless>=4.8"]

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Give Wine's settings and uninstaller menu entries a Future OS icon (they ship with none that the theme has).
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# Give Wine's settings and uninstaller menu entries a FutureOS New Dawn icon (they ship with none that the theme has).
 set -e
 for f in /usr/share/applications/*.desktop /usr/local/share/applications/*.desktop; do
   [ -f "$f" ] || continue
@@ -23,7 +24,7 @@ chmod 755 /usr/local/bin/future-wine-icons
 cat > /etc/xdg/autostart/future-wine-icons.desktop <<'D'
 [Desktop Entry]
 Type=Application
-Name=Future OS Wine menu icons
+Name=FutureOS New Dawn Wine menu icons
 Exec=/usr/local/bin/future-wine-icons
 NoDisplay=true
 X-KDE-autostart-phase=2

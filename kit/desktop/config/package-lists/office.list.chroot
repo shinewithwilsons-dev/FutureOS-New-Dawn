@@ -3,6 +3,30 @@ espeak-ng
 hunspell-en-gb
 hunspell-en-us
 libenchant-2-2
-libreoffice
-libreoffice-l10n-en-gb
-libreoffice-qt6
+# the fonts Future Office writes with (LibreOffice used to bring them): same widths as Calibri, Cambria, Arial, Times
+fonts-crosextra-carlito
+fonts-crosextra-caladea
+fonts-liberation
+fonts-sil-gentium-basic
+fonts-linuxlibertine
+# spelling in more languages, small
+hunspell-ar
+hunspell-cs
+hunspell-da
+hunspell-de-de
+hunspell-el
+hunspell-es
+hunspell-fr
+hunspell-he
+hunspell-hu
+hunspell-it
+hunspell-nl
+hunspell-no
+hunspell-pl
+hunspell-pt-br
+hunspell-pt-pt
+hunspell-ro
+hunspell-ru
+hunspell-sv
+hunspell-tr
+hunspell-uk

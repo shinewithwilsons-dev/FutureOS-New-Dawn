@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """future-pilot command line."""
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ def _make() -> P.Pilot:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="future-pilot",
-                                 description="Approval-gated screen control for Future OS")
+                                 description="Approval-gated screen control for FutureOS New Dawn")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("apps", help="list apps")
     d = sub.add_parser("describe", help="list an app's controls"); d.add_argument("app", type=int)

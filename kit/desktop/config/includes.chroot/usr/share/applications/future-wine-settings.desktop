@@ -3,6 +3,6 @@ Type=Application
 Name=Windows Apps Settings
 Comment=Wine settings: Windows version, drives, graphics and audio
 Exec=winecfg
-Icon=wine-winecfg
+Icon=future-wine-settings
 Categories=System;Settings;
 Keywords=wine;windows;

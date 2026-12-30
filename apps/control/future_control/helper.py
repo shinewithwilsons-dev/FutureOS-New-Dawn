@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """future-control-helper: the only part of Future Control Centre that runs as root (through pkexec).
 
 It accepts a short, fixed list of actions with checked arguments, so the polkit rule can't be used to run
@@ -5,6 +6,7 @@ anything else. Installed as /usr/libexec/future-control-helper.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -50,7 +52,7 @@ def with_snapshots(label: str, cmd: list[str]) -> int:
 
 def remove(package: str) -> int:
     if not PKG.match(package) or protected(package) or essential(package):
-        print(f"{package} is part of Future OS and can't be removed here", file=sys.stderr)
+        print(f"{package} is part of FutureOS New Dawn and can't be removed here", file=sys.stderr)
         return 2
     sim = subprocess.run(["apt-get", "-s", "remove", package], capture_output=True, text=True, env=APT_ENV)
     gone = re.findall(r"^Remv (\S+)", sim.stdout, re.M)
@@ -71,6 +73,46 @@ def install_driver(name: str) -> int:
     return with_snapshots(f"installing the {name} driver", ["apt-get", "-y", "install", *pkgs])
 
 
+LANGUAGES = "/usr/share/future-os/languages.json"
+# writing Chinese, Japanese and Korean needs a program that turns what is typed into characters
+TYPING = {"zh_CN": ["fcitx5-chinese-addons"], "zh_TW": ["fcitx5-chewing"], "ja_JP": ["fcitx5-mozc"], "ko_KR": ["fcitx5-hangul"]}
+
+
+def language(code: str) -> int:
+    """Makes the locale and uses it for the login screen and for people who haven't chosen their own."""
+    with open(LANGUAGES, encoding="utf-8") as f:
+        known = [x["code"] for x in json.load(f)]
+    if code not in known:
+        print(f"unknown language {code!r}", file=sys.stderr)
+        return 2
+    have = subprocess.run(["locale", "-a"], capture_output=True, text=True).stdout.lower().split()
+    if f"{code}.utf8".lower() not in have:
+        want = f"{code}.UTF-8 UTF-8"
+        with open("/etc/locale.gen", encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        if want not in lines:
+            at = next((i for i, s in enumerate(lines) if s.lstrip("# ").strip() == want), None)
+            if at is None:
+                lines.append(want)
+            else:
+                lines[at] = want
+            with open("/etc/locale.gen.new", "w", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+            os.replace("/etc/locale.gen.new", "/etc/locale.gen")
+        if run(["locale-gen"]):
+            return 1
+    return run(["update-locale", "--reset", f"LANG={code}.UTF-8"])
+
+
+def typing(code: str) -> int:
+    pkgs = TYPING.get(code)
+    if not pkgs:
+        return 2
+    if run(["apt-get", "update"], env=APT_ENV):
+        return 1
+    return with_snapshots("adding typing", ["apt-get", "-y", "install", "fcitx5", "kde-config-fcitx5", *pkgs])
+
+
 def run(cmd: list[str], **kw) -> int:
     print("$ " + " ".join(cmd), flush=True)
     return subprocess.run(cmd, **kw).returncode
@@ -89,7 +131,7 @@ def description(text: str) -> str:
 
 
 def ensure_config() -> int:
-    """Create the snapper 'root' config once (Future OS installs on Btrfs with an @snapshots subvolume)."""
+    """Create the snapper 'root' config once (FutureOS New Dawn installs on Btrfs with an @snapshots subvolume)."""
     if subprocess.run(SNAPPER + ["get-config"], capture_output=True).returncode == 0:
         return 0
     # snapper wants to create /.snapshots itself; if the installer already mounted @snapshots there, step around it
@@ -157,6 +199,10 @@ def main(argv: list[str]) -> int:
         return remove(args[0] if args else "")
     if action == "driver":
         return install_driver(args[0] if args else "")
+    if action == "language":
+        return language(args[0] if args else "")
+    if action == "typing":
+        return typing(args[0] if args else "")
     if action == "hostname":
         name = args[0] if args else ""
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9-]{0,62}", name):

@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """What Future Welcome changes on the system. Every outside command goes through `Runner`,
 so the wizard can be tested without touching the machine."""
 from __future__ import annotations
@@ -11,7 +12,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import theme
+from . import glass, theme
+from future_lang import tr
 
 
 class Runner:
@@ -24,7 +26,7 @@ class Runner:
     def run(self, cmd: list[str], input: str | None = None, timeout: int = 60) -> tuple[int, str]:
         self.log.append(cmd)
         if not self.have(cmd[0]):
-            return 127, f"{cmd[0]} is not installed"
+            return 127, tr("{cmd_0} is not installed", cmd_0=cmd[0])
         try:
             r = subprocess.run(cmd, input=input, capture_output=True, text=True, timeout=timeout)
             return r.returncode, (r.stdout + r.stderr).strip()
@@ -41,9 +43,9 @@ def wallpapers(dirs=None) -> list[Path]:
     for d in dirs or WALLPAPER_DIRS:
         if d.is_dir():
             for p in sorted(d.rglob("*")):
-                if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp") and p.stat().st_size > 5_000:
+                if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp") and p.stem != "screenshot" and p.stat().st_size > 5_000:
                     out.append(p)
-    # prefer the Future OS ones, then one image per KDE wallpaper package
+    # prefer the FutureOS New Dawn ones, then one image per KDE wallpaper package
     seen, picked = set(), []
     for p in out:
         key = p.parts[-4] if "contents" in p.parts else p.stem
@@ -54,20 +56,25 @@ def wallpapers(dirs=None) -> list[Path]:
 
 
 def apply_look(look: theme.Look, r: Runner) -> list[str]:
-    """Apply light/dark, accent and wallpaper to the desktop. Returns problems, if any."""
+    """Apply light/dark, accent, wallpaper and the see-through level to the desktop. Returns problems, if any."""
     theme.save(look)
     problems = []
-    scheme = "BreezeDark" if look.mode == "dark" else "BreezeLight"
-    if r.run(["plasma-apply-colorscheme", scheme])[0] not in (0, 127):
+    dark = look.mode == "dark"
+    # the whole look first: it brings its own colours, and the steps after it refine them
+    r.run(["plasma-apply-lookandfeel", "--apply", "org.futureos.glass.dark.desktop" if dark else "org.futureos.glass.desktop"])
+    if r.run(["plasma-apply-colorscheme", "FutureGlassDark" if dark else "FutureGlassLight"])[0] not in (0, 127):
         problems.append("colour scheme")
     h = look.accent_hex
     rgb = ",".join(str(int(h[i:i + 2], 16)) for i in (1, 3, 5))
     r.run(["kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "AccentColor", rgb])
-    r.run(["plasma-apply-lookandfeel", "--apply",
-           "org.kde.breezedark.desktop" if look.mode == "dark" else "org.kde.breeze.desktop"])
     if look.wallpaper and Path(look.wallpaper).exists():
-        if r.run(["plasma-apply-wallpaperimage", look.wallpaper])[0] not in (0, 127):
+        pack = Path(look.wallpaper).parents[2] if "contents" in Path(look.wallpaper).parts[-3:] else None
+        # a wallpaper with its own dark version: hand over the whole pack, so it follows light and dark
+        paper = str(pack) if pack and (pack / "contents/images_dark").is_dir() else look.wallpaper
+        if r.run(["plasma-apply-wallpaperimage", paper])[0] not in (0, 127):
             problems.append("wallpaper")
+    if r.run(["future-glass", "set", look.glass if look.glass in glass.CHOICES else "auto"])[0] not in (0, 127):
+        problems.append("see-through look")
     return problems
 
 
@@ -108,7 +115,7 @@ def wifi_connect(ssid: str, password: str, r: Runner) -> tuple[bool, str]:
     cmd += ["device", "wifi", "connect", ssid]
     code, out = r.run(cmd, input=(password + "\n") if password else None, timeout=45)
     if code == 0:
-        return True, f"Connected to {ssid}"
+        return True, tr("Connected to {ssid}", ssid=ssid)
     if "Secrets were required" in out or "password" in out.lower():
         return False, "The Wi-Fi password wasn't accepted."
     return False, out or "Couldn't connect."
@@ -156,7 +163,7 @@ def apply_safety(c: Choices, r: Runner) -> list[str]:
     state = "enable" if c.auto_updates else "disable"
     code, _ = r.run(["pkexec", "systemctl", state, "--now", "apt-daily.timer", "apt-daily-upgrade.timer"], timeout=120)
     if code == 0:
-        done.append(f"Automatic security updates {'on' if c.auto_updates else 'off'}")
+        done.append(tr("Automatic security updates on") if c.auto_updates else tr("Automatic security updates off"))
     elif code in (126, 127):
         done.append(CANCELLED)
     # Future Shield ships the weekly scan as a user timer (also set from Shield's own Settings page)
@@ -268,12 +275,12 @@ def survey(user: Path) -> list[Item]:
         bm = user / rel
         if bm.is_file():
             n = len(read_bookmarks(bm))
-            items.append(Item(f"{browser} bookmarks", bm, n, bm.stat().st_size, n > 0))
+            items.append(Item(tr("{browser} bookmarks", browser=browser), bm, n, bm.stat().st_size, n > 0))
     return items
 
 
 def copy_items(items: list[Item], home: Path, progress=None, cancelled=lambda: False) -> dict:
-    """Copy chosen folders into the matching Future OS folders. Existing files are never overwritten:
+    """Copy chosen folders into the matching FutureOS New Dawn folders. Existing files are never overwritten:
     a file with the same name and size is skipped, and a different one gets ' (from Windows)' added."""
     plan = [(it, f) for it in items if it.chosen and "bookmarks" not in it.name for f in _walk(it.src)]
     total = sum(f.stat().st_size for _, f in plan) or 1
@@ -346,7 +353,7 @@ def import_bookmarks(src: Path, browser: str, home: Path) -> int:
     # 1. HTML export (works with every browser)
     import html
     rows = "\n".join(f'    <DT><A HREF="{html.escape(u)}">{html.escape(t)}</A>' for _, t, u in marks)
-    doc = home / "Documents" / f"{browser} bookmarks from Windows.html"
+    doc = home / "Documents" / tr("{browser} bookmarks from Windows.html", browser=browser)
     doc.parent.mkdir(parents=True, exist_ok=True)
     doc.write_text("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n"
                    f"<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n  <DT><H3>{browser}</H3>\n  <DL><p>\n{rows}\n  </DL><p>\n</DL><p>\n",
@@ -380,7 +387,7 @@ def import_bookmarks(src: Path, browser: str, home: Path) -> int:
             max_id(root)
     nid = max(ids) + 1
     stamp = str(int((time.time() + 11644473600) * 1_000_000))
-    folder = {"type": "folder", "name": f"Imported from {browser}", "id": str(nid), "children": [],
+    folder = {"type": "folder", "name": tr("Imported from {browser}", browser=browser), "id": str(nid), "children": [],
               "date_added": stamp, "date_modified": stamp}
     bar = data["roots"]["bookmark_bar"]
     bar["children"] = [c for c in bar.get("children", []) if c.get("name") != folder["name"]]

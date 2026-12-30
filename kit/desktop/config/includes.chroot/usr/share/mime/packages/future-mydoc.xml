@@ -35,4 +35,10 @@
     <magic priority="60"><match type="string" offset="30" value="mimetypeapplication/x-future-mynotes"/></magic>
     <icon name="accessories-text-editor"/>
   </mime-type>
+  <mime-type type="application/x-future-mydata">
+    <comment>Future Data file</comment>
+    <sub-class-of type="application/vnd.sqlite3"/>
+    <glob pattern="*.mydata"/>
+    <icon name="x-office-spreadsheet"/>
+  </mime-type>
 </mime-info>

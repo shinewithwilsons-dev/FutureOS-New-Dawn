@@ -1,4 +1,5 @@
-"""The Future OS look, shared by Future apps: colours, type, shapes and a Qt style sheet.
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+"""The FutureOS New Dawn look, shared by Future apps: colours, type, shapes and a Qt style sheet.
 
 Apps call `theme.apply(app)` to follow the user's choice (light/dark and accent),
 saved by Future Welcome in ~/.config/future-os/look.json.
@@ -10,7 +11,7 @@ import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-# Accent colours offered everywhere (name: hex). Sunrise is the Future OS brand colour.
+# Accent colours offered everywhere (name: hex). Sunrise is the FutureOS New Dawn brand colour.
 ACCENTS = {
     "Sunrise": "#f26b3a",
     "Ocean": "#1e88e5",
@@ -41,6 +42,8 @@ class Look:
     mode: str = "light"          # light | dark
     accent: str = "Sunrise"
     wallpaper: str = ""
+    glass: str = "auto"          # auto | glass | lite | solid, see glass.py
+    bar_names: bool = True       # the name under each icon on the bottom bar
 
     @property
     def accent_hex(self) -> str:
@@ -121,7 +124,6 @@ def stylesheet(look: Look | None = None) -> str:
     QPushButton:focus {{ outline: none; border: 2px solid {c['ink']}; }}
     QPushButton[role="primary"]:focus {{ border: 2px solid {c['ink']}; }}
     QPushButton[role="link"]:focus {{ border: 2px dotted {c['accent']}; border-radius: 6px; }}
-    QCheckBox:focus {{ color: {c['accent']}; }}
     QCheckBox::indicator:focus {{ border-color: {c['ink']}; }}
     QCheckBox::indicator:checked:focus {{ border: 2px solid {c['ink']}; }}
     QFrame[role="card"]:focus {{ border: 2px solid {c['ink']}; }}
@@ -177,7 +179,120 @@ def apply_app(app, accent: str | None = None, dark: bool | None = None) -> Look:
     app.setStyleSheet(app_stylesheet(accent, dark) + app.styleSheet())
     if dark and follow:
         enable_dark(app)
+    watch_frost(app, dark)
     return look
+
+
+# ---- frosted side bars and toolbars -------------------------------------------------------------
+# The Future apps carry their own copy of Qt, which can't ask the desktop to blur what is behind a window.
+# So they paint the same effect themselves: a softly blurred wallpaper under a tint. It costs almost
+# nothing, works on every PC, and the wallpaper is kept in a narrow range of light so text always reads.
+FROST_NAMES = ("side", "Sidebar", "main", "ribbon")
+FROST_TINT = 0.5
+
+
+def _frost_colour(rgb: tuple[int, int, int], dark: bool) -> tuple[int, int, int]:
+    """Stronger colour, but never darker than 200 in light mode or lighter than 102 in dark mode:
+    with the tint on top that keeps even the grey text above 4.5 to 1."""
+    grey = sum(rgb) / 3
+    vivid = [max(0.0, min(255.0, grey + (v - grey) * 2.2)) for v in rgb]
+    return tuple(round(v * 0.40) if dark else 200 + round(v * 55 / 255) for v in vivid)
+
+
+def _backdrop(dark: bool):
+    """The wallpaper as a tiny picture (stretching it back up is the blur), pulled towards white or black."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QImage, QImageReader
+    choices = [load().wallpaper, "/usr/share/wallpapers/FutureGlass"]
+    for c in choices:
+        q = Path(c) if c else None
+        if q and q.is_dir():
+            q = next(iter(sorted((q / "contents" / ("images_dark" if dark else "images")).glob("*.*"))), None)
+        if not q or not q.exists():
+            continue
+        r = QImageReader(str(q))
+        size = r.size()
+        if size.isValid():
+            r.setScaledSize(size.scaled(64, 40, Qt.KeepAspectRatioByExpanding))
+        img = r.read()
+        if img.isNull():
+            continue
+        img = img.scaled(16, 10, Qt.IgnoreAspectRatio, Qt.SmoothTransformation).convertToFormat(QImage.Format_RGB32)
+        for y in range(img.height()):
+            for x in range(img.width()):
+                p = img.pixelColor(x, y)
+                rgb = _frost_colour((p.red(), p.green(), p.blue()), dark)
+                p.setRgb(*rgb)
+                img.setPixelColor(x, y, p)
+        return img.scaled(480, 300, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+    return None
+
+
+def _frost_filter():
+    from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt
+    from PySide6.QtGui import QColor, QPainter
+
+    class Frost(QObject):
+        def __init__(self, parent, picture, dark: bool) -> None:
+            super().__init__(parent)
+            self.picture, self.dark = picture, dark
+
+        def eventFilter(self, w, e) -> bool:
+            if e.type() != QEvent.Paint:
+                return False
+            win = w.window()
+            at = w.mapTo(win, QPoint(0, 0)) if w is not win else QPoint(0, 0)
+            q = QPainter(w)
+            q.setRenderHint(QPainter.SmoothPixmapTransform)
+            q.setClipRegion(e.region())
+            q.drawImage(QRect(-at.x(), -at.y(), win.width(), win.height()), self.picture)
+            tint = QColor(PALETTES["dark" if self.dark else "light"]["surface"])
+            tint.setAlphaF(FROST_TINT)
+            q.fillRect(w.rect(), tint)
+            if w.width() < win.width() * 0.6:             # a side bar: a fine line of light at its edge
+                q.setPen(QColor(255, 255, 255, 34 if self.dark else 190))
+                q.drawLine(w.width() - 1, 0, w.width() - 1, w.height())
+            q.end()
+            return True                                      # the plain background isn't drawn at all
+
+    return Frost
+
+
+def frost(widgets, dark: bool) -> int:
+    """Give these widgets the frosted background. Returns how many got it."""
+    from . import glass
+    if glass.level() == "solid":
+        return 0
+    todo = [w for w in widgets if not w.property("future_frost")]
+    if not todo:
+        return 0
+    picture = _backdrop(dark)
+    if picture is None:
+        return 0
+    kind = _frost_filter()
+    for w in todo:
+        w.setProperty("future_frost", True)
+        w.installEventFilter(kind(w, picture, dark))
+        w.update()
+    return len(todo)
+
+
+def watch_frost(app, dark: bool) -> None:
+    """Frost the side bars and toolbars of every main window of this app, now and as windows open."""
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QMainWindow, QToolBar, QWidget
+
+    def look_round(*_):
+        try:
+            for win in app.topLevelWidgets():
+                if isinstance(win, QMainWindow) and not win.property("future_frosted"):
+                    win.setProperty("future_frosted", True)
+                    frost([w for w in win.findChildren(QWidget) if w.objectName() in FROST_NAMES or isinstance(w, QToolBar)], dark)
+        except Exception as exc:  # noqa: BLE001 - only decoration: an app must open whatever happens here
+            print("frosted side bars left out:", exc)
+    QTimer.singleShot(0, look_round)
+    if hasattr(app, "focusWindowChanged"):
+        app.focusWindowChanged.connect(look_round)
 
 
 # ---- dark mode for apps whose own styles were written for a light window ----------------------

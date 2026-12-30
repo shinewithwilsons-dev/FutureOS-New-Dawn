@@ -1,0 +1,20 @@
+[package]
+name = "future-fan"
+version = "0.1.0"
+edition = "2021"
+description = "Reads this PC's fans and temperatures, and runs fans to a curve with safety limits"
+license = "MIT"
+
+[lib]
+name = "future_fan"
+path = "src/lib.rs"
+
+[[bin]]
+name = "future-fan"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

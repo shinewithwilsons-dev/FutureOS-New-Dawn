@@ -1,4 +1,5 @@
-"""Future Control Centre: the everyday settings for Future OS in one place, plus snapshots and backup."""
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+"""Future Control Centre: the everyday settings for FutureOS New Dawn in one place, plus snapshots and backup."""
 from __future__ import annotations
 
 import subprocess
@@ -14,9 +15,12 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
                                QVBoxLayout, QWidget)
 
 from . import backup as B
+from . import fans as F
 from . import hardware as HW
 from . import software as SW
 from . import system as S
+import future_lang as LANG
+from future_lang import tr
 
 try:
     from future_welcome import system as WS
@@ -26,8 +30,12 @@ except ImportError:  # pragma: no cover
 
 try:
     from future_orb import aiconfig as AI
+    try:
+        from future_orb import voiceconf as VOICE       # Orb 0.5: talking to Ultron
+    except ImportError:
+        VOICE = None
 except ImportError:  # pragma: no cover
-    AI = None
+    AI = VOICE = None
 
 APP = "Future Control Centre"
 PAGES = [  # key, icon, title
@@ -35,8 +43,10 @@ PAGES = [  # key, icon, title
     ("look", "◐", "Look"),
     ("wifi", "📶", "Wi-Fi"),
     ("screen", "🖵", "Display and sound"),
+    ("language", "🌐", "Language and keyboard"),
     ("apps", "▦", "Apps"),
     ("hardware", "⚙", "Hardware and drivers"),
+    ("fans", "❋", "Fans and temperature"),
     ("updates", "⟳", "Updates"),
     ("snapshots", "⏱", "Snapshots"),
     ("backup", "⛁", "Backup"),
@@ -81,7 +91,7 @@ def tool_available(cmd: list[str], have=None) -> bool:
 
 
 def label(text: str, role: str = "") -> QLabel:
-    lab = QLabel(text)
+    lab = QLabel(tr(text))
     lab.setWordWrap(True)
     if role:
         lab.setProperty("role", role)
@@ -98,7 +108,7 @@ def card() -> tuple[QFrame, QVBoxLayout]:
 
 
 def button(text: str, primary: bool = False, fn=None) -> QPushButton:
-    b = QPushButton(text)
+    b = QPushButton(tr(text))
     if primary:
         b.setProperty("role", "primary")
     b.setCursor(Qt.PointingHandCursor)
@@ -111,7 +121,7 @@ class Switch(QCheckBox):
     """A tick box drawn as an on/off switch."""
 
     def __init__(self, text: str = "") -> None:
-        super().__init__(text)
+        super().__init__(tr(text))
         self.setCursor(Qt.PointingHandCursor)
         self.setProperty("role", "switch")
 
@@ -140,7 +150,7 @@ class BackupWorker(QObject):
         except B.BackupError as e:
             self.done.emit(None, str(e))
         except OSError as e:
-            self.done.emit(None, f"The backup stopped: {e.strerror or e}")
+            self.done.emit(None, tr("The backup stopped: {strerror_or}", strerror_or=e.strerror or e))
 
 
 class LogDialog(QDialog):
@@ -148,10 +158,10 @@ class LogDialog(QDialog):
 
     def __init__(self, parent, title: str, cmd: list[str]) -> None:
         super().__init__(parent)
-        self.setWindowTitle(title)
+        self.setWindowTitle(tr(title))
         self.resize(720, 420)
         v = QVBoxLayout(self)
-        self.status = label(f"{title}… You may be asked for your password.")
+        self.status = label(tr("{title}… You may be asked for your password.", title=tr(title)))
         v.addWidget(self.status)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
@@ -183,8 +193,8 @@ class LogDialog(QDialog):
         self.bar.setRange(0, 1)
         self.bar.setValue(1)
         self.close_btn.setEnabled(True)
-        self.status.setText("Done." if code == 0 else
-                            "Cancelled." if code in (126, 127) else f"Something went wrong (code {code}). See the details below.")
+        self.status.setText(tr("Done.") if code == 0 else
+                            tr("Cancelled.") if code in (126, 127) else tr("Something went wrong (code {code}). See the details below.", code=code))
 
     def closeEvent(self, e) -> None:
         if self.code is None:
@@ -197,14 +207,14 @@ class RestoreDialog(QDialog):
     def __init__(self, parent, bset: B.BackupSet) -> None:
         super().__init__(parent)
         self.bset = bset
-        self.setWindowTitle(f"Restore from {bset.label}")
+        self.setWindowTitle(tr("Restore from {bset_label}", bset_label=bset.label))
         self.resize(760, 520)
         v = QVBoxLayout(self)
         top = QHBoxLayout()
         self.up = button("↑ Up", fn=self.go_up)
         self.where = label("", "muted")
         self.find = QLineEdit()
-        self.find.setPlaceholderText("Find a file by name")
+        self.find.setPlaceholderText(tr("Find a file by name"))
         self.find.returnPressed.connect(self.search)
         top.addWidget(self.up)
         top.addWidget(self.where, 1)
@@ -240,7 +250,7 @@ class RestoreDialog(QDialog):
             li.setData(Qt.UserRole, str(it))
             self.list.addItem(li)
         if not items:
-            li = QListWidgetItem("(empty)")
+            li = QListWidgetItem(tr("(empty)"))
             li.setFlags(Qt.NoItemFlags)
             self.list.addItem(li)
 
@@ -256,7 +266,7 @@ class RestoreDialog(QDialog):
     def search(self) -> None:
         hits = B.search(self.bset, self.find.text())
         self.list.clear()
-        self.where.setText(f"Found {len(hits)}" if hits else "Nothing found")
+        self.where.setText(tr("Found {hits}", hits=len(hits)) if hits else tr("Nothing found"))
         for h in hits:
             li = QListWidgetItem(("📁  " if h.is_dir() else "📄  ") + str(B.original_path(self.bset, h)))
             li.setData(Qt.UserRole, str(h))
@@ -265,20 +275,20 @@ class RestoreDialog(QDialog):
     def restore(self, choose: bool) -> None:
         items = [Path(li.data(Qt.UserRole)) for li in self.list.selectedItems() if li.data(Qt.UserRole)]
         if not items:
-            QMessageBox.information(self, APP, "Choose the files or folders to bring back.")
+            QMessageBox.information(self, APP, tr("Choose the files or folders to bring back."))
             return
         to = None
         if choose:
-            d = QFileDialog.getExistingDirectory(self, "Restore into", str(Path.home()))
+            d = QFileDialog.getExistingDirectory(self, tr("Restore into"), str(Path.home()))
             if not d:
                 return
             to = Path(d)
         try:
             done = B.restore(self.bset, items, to)
         except (B.BackupError, OSError) as e:
-            QMessageBox.warning(self, APP, f"Couldn't restore: {e}")
+            QMessageBox.warning(self, APP, tr("Couldn't restore: {x}", x=e))
             return
-        QMessageBox.information(self, APP, f"Restored {len(done)} item{'s' if len(done) != 1 else ''}:\n" +
+        QMessageBox.information(self, APP, tr("Restored {done} item{s_if_done_1_else}:\n", done=len(done), s_if_done_1_else='s' if len(done) != 1 else '') +
                                 "\n".join(str(p) for p in done[:8]) + ("\n…" if len(done) > 8 else ""))
 
 
@@ -301,17 +311,17 @@ class ControlCentre(QMainWindow):
         side.setFixedWidth(240)
         sv = QVBoxLayout(side)
         sv.setContentsMargins(14, 18, 14, 14)
-        brand = QLabel("Control Centre")
+        brand = QLabel(tr("Control Centre"))
         brand.setObjectName("brand")
         sv.addWidget(brand)
         self.find = QLineEdit()
-        self.find.setPlaceholderText("Find a setting")
+        self.find.setPlaceholderText(tr("Find a setting"))
         self.find.textChanged.connect(self.filter_pages)
         sv.addWidget(self.find)
         self.nav = QListWidget()
         self.nav.setObjectName("nav")
         for key, icon, title in PAGES:
-            it = QListWidgetItem(f"{icon}   {title}")
+            it = QListWidgetItem(f"{icon}   {tr(title)}")
             it.setData(Qt.UserRole, key)
             self.nav.addItem(it)
         self.nav.currentRowChanged.connect(self.show_page)
@@ -322,11 +332,14 @@ class ControlCentre(QMainWindow):
         h.addWidget(self.stack, 1)
         self.pages: dict[str, QWidget] = {}
         self.builders = {"home": self.page_home, "look": self.page_look, "wifi": self.page_wifi,
-                         "screen": self.page_screen, "updates": self.page_updates, "snapshots": self.page_snapshots,
+                         "screen": self.page_screen, "language": self.page_language, "updates": self.page_updates, "snapshots": self.page_snapshots,
                          "backup": self.page_backup, "security": self.page_security, "about": self.page_about,
-                         "apps": self.page_apps, "hardware": self.page_hardware, "tools": self.page_tools}
+                         "apps": self.page_apps, "hardware": self.page_hardware, "fans": self.page_fans, "tools": self.page_tools}
         self.setCentralWidget(root)
         self._style()
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav.ensurePolished()
+        side.setFixedWidth(max(240, min(340, self.nav.sizeHintForColumn(0) + 40)))          # wider where the words are longer
         keys = [p[0] for p in PAGES]
         self.nav.setCurrentRow(keys.index(start) if start in keys else 0)
 
@@ -356,19 +369,21 @@ class ControlCentre(QMainWindow):
         """)
 
     def filter_pages(self, text: str) -> None:
-        words = {"look": "dark light colour color accent wallpaper theme", "wifi": "wifi wireless internet network",
+        words = {"look": "dark light colour color accent wallpaper theme glass see-through transparent blur solid frosted icons names labels bar", "wifi": "wifi wireless internet network",
                  "screen": "display screen scale resolution night light volume sound speaker mute brightness",
+                 "language": "language languages keyboard layout region translate translation idioma langue sprache język لغة typing input",
                  "updates": "update upgrade security patches", "snapshots": "snapshot restore roll back rollback undo",
                  "backup": "backup usb drive copy restore files", "security": "privacy firewall virus shield security",
                  "about": "about version computer name hostname", "home": "overview memory disk battery assistant ai",
                  "apps": "apps programs software uninstall remove installed flatpak windows programs add",
                  "hardware": "hardware devices drivers gpu graphics card nvidia amd intel usb disk ssd device manager",
+                 "fans": "fan fans cooling cool temperature heat hot rpm speed noise noisy quiet sensors thermal",
                  "tools": "system tools monitor task manager processes printers bluetooth users power keyboard mouse "
-                          "terminal partitions disks date time default apps startup control panel"}
+                          "terminal partitions disks date time default apps startup control panel copy paste files move"}
         t = text.lower().strip()
         first = None
         for i, (key, _icon, title) in enumerate(PAGES):
-            hit = not t or t in title.lower() or t in words.get(key, "")
+            hit = not t or t in tr(title).lower() or t in title.lower() or t in words.get(key, "")
             self.nav.item(i).setHidden(not hit)
             if hit and first is None:
                 first = i
@@ -408,7 +423,7 @@ class ControlCentre(QMainWindow):
             subprocess.Popen(cmd, start_new_session=True)
             return True
         except OSError:
-            QMessageBox.information(self, APP, f"{cmd[0]} isn't installed.")
+            QMessageBox.information(self, APP, tr("{cmd_0} isn't installed.", cmd_0=cmd[0]))
             return False
 
     def admin(self, title: str, *args: str) -> int | None:
@@ -456,22 +471,22 @@ class ControlCentre(QMainWindow):
         apps = SW.installed_apps(self.r)
         top = QHBoxLayout()
         search = QLineEdit()
-        search.setPlaceholderText("Search apps")
-        search.setAccessibleName("Search apps")
+        search.setPlaceholderText(tr("Search apps"))
+        search.setAccessibleName(tr("Search apps"))
         top.addWidget(search, 1)
-        show_core = Switch("Show parts of Future OS")
+        show_core = Switch("Show parts of FutureOS New Dawn")
         top.addWidget(show_core)
         top.addWidget(button("Get more apps", primary=True, fn=lambda: self.launch(["plasma-discover"])))
         v.addLayout(top)
         mine = sum(a.removable for a in apps)
-        v.addWidget(label(f"{len(apps)} apps, {mine} of them can be removed. Removing an app keeps your own "
-                          "files and settings. A snapshot is taken first, so you can undo it.", "muted"))
+        v.addWidget(label(tr("{n} apps, {mine} of them can be removed. Removing an app keeps your own files and settings. "
+                             "A snapshot is taken first, so you can undo it.", n=len(apps), mine=mine), "muted"))
         t = QTableWidget(len(apps), 5)
-        t.setHorizontalHeaderLabels(["App", "Type", "Version", "Size", ""])
+        t.setHorizontalHeaderLabels([tr("App"), tr("Type"), tr("Version"), tr("Size"), ""])
         t.verticalHeader().hide()
         t.setEditTriggers(QAbstractItemView.NoEditTriggers)
         t.setSelectionBehavior(QAbstractItemView.SelectRows)
-        t.setAccessibleName("Installed apps")
+        t.setAccessibleName(tr("Installed apps"))
         for i, a in enumerate(apps):
             name = QTableWidgetItem(a.name)
             name.setToolTip(a.comment or a.name)
@@ -481,7 +496,7 @@ class ControlCentre(QMainWindow):
             t.setItem(i, 3, QTableWidgetItem(a.size_text))
             if a.removable:
                 b = button("Uninstall", fn=lambda a=a: self.uninstall(a))
-                b.setAccessibleName(f"Uninstall {a.name}")
+                b.setAccessibleName(tr("Uninstall {a_name}", a_name=a.name))
                 t.setCellWidget(i, 4, b)
         hh = t.horizontalHeader()
         hh.setSectionResizeMode(0, QHeaderView.Stretch)
@@ -507,8 +522,7 @@ class ControlCentre(QMainWindow):
         if cmd is None:
             return
         if app.kind == "windows":
-            QMessageBox.information(self, APP, f"{app.name} is a Windows program. Wine's uninstaller opens next: "
-                                    "choose it in the list and click Remove.")
+            QMessageBox.information(self, APP, tr("{app_name} is a Windows program. Wine's uninstaller opens next: choose it in the list and click Remove.", app_name=app.name))
             self.launch(cmd)
             return
         extra = ""
@@ -520,10 +534,10 @@ class ControlCentre(QMainWindow):
             others = [g for g in gone if g != app.ident]
             if others:
                 extra = ("\n\nThese parts go with it: " + ", ".join(others[:12]) + ("…" if len(others) > 12 else ""))
-        if QMessageBox.question(self, APP, f"Remove {app.name}?{extra}\n\nYour own files and settings are kept.",
+        if QMessageBox.question(self, APP, tr("Remove {app_name}?{extra}\n\nYour own files and settings are kept.", app_name=app.name, extra=extra),
                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
-        if self.run_log(f"Removing {app.name}", cmd) == 0:
+        if self.run_log(tr("Removing {app_name}", app_name=app.name), cmd) == 0:
             self.refresh()
 
     # ---------------------------------------------------------------- hardware
@@ -536,9 +550,9 @@ class ControlCentre(QMainWindow):
             cv.addWidget(label("No graphics card found.", "muted"))
         for g in hw.gpus:
             cv.addWidget(label(g.name, "big"))
-            cv.addWidget(label(f"Driver: {HW.driver_text(g)}", "ok" if g.driver else "warn"))
+            cv.addWidget(label(tr("Driver: {name}", name=HW.driver_text(g)), "ok" if g.driver else "warn"))
         if hw.graphics.get("renderer"):
-            cv.addWidget(label(f"Drawing with: {hw.graphics['renderer']}  ·  OpenGL {hw.graphics.get('opengl', '')}", "muted"))
+            cv.addWidget(label(tr("Drawing with: {card}  ·  OpenGL {gl}", card=hw.graphics["renderer"], gl=hw.graphics.get("opengl", "")), "muted"))
         if hw.nvidia_needs_driver:
             cv.addWidget(label("This NVIDIA card is using the basic open driver. NVIDIA's own driver is faster for "
                                "games and video. If your PC uses Secure Boot, you may need to turn it off for this "
@@ -548,7 +562,7 @@ class ControlCentre(QMainWindow):
         missing = hw.missing_drivers
         if missing:
             f2, cv2 = card()
-            cv2.addWidget(label(f"{len(missing)} part{'s' if len(missing) != 1 else ''} without a driver", "warn"))
+            cv2.addWidget(label(tr("1 part without a driver") if len(missing) == 1 else tr("{n} parts without a driver", n=len(missing)), "warn"))
             for d in missing:
                 cv2.addWidget(label(f"{d.kind}: {d.name}", "muted"))
             cv2.addWidget(label("Most work after updates. Wi-Fi and some cameras may need a driver from the "
@@ -557,10 +571,10 @@ class ControlCentre(QMainWindow):
         f3, cv3 = card()
         cv3.addWidget(label("Devices"))
         t = QTableWidget(len(hw.pci), 3)
-        t.setHorizontalHeaderLabels(["Type", "Device", "Driver"])
+        t.setHorizontalHeaderLabels([tr("Type"), tr("Device"), tr("Driver")])
         t.verticalHeader().hide()
         t.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        t.setAccessibleName("Devices and drivers")
+        t.setAccessibleName(tr("Devices and drivers"))
         for i, d in enumerate(sorted(hw.pci, key=lambda d: (d.kind, d.name))):
             for j, x in enumerate((d.kind, d.name, HW.driver_text(d))):
                 t.setItem(i, j, QTableWidgetItem(x))
@@ -590,6 +604,7 @@ class ControlCentre(QMainWindow):
         v.addLayout(row)
         more = QHBoxLayout()
         more.addWidget(button("Full system information", fn=lambda: self.launch(["kinfocenter"])))
+        more.addWidget(button("Fans and temperature", fn=lambda: self.go("fans")))
         more.addWidget(button("Check for driver updates", fn=lambda: self.go("updates")))
         more.addStretch()
         v.addLayout(more)
@@ -598,16 +613,25 @@ class ControlCentre(QMainWindow):
         return w
 
     def install_nvidia(self) -> None:
-        if QMessageBox.question(self, APP, "Install NVIDIA's driver? It downloads about 400 MB and takes a few "
-                                "minutes. A snapshot is taken first. Restart the PC when it's done.",
+        if QMessageBox.question(self, APP, tr("Install NVIDIA's driver? It downloads about 400 MB and takes a few "
+                                "minutes. A snapshot is taken first. Restart the PC when it's done."),
                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
         if self.run_log("Installing the NVIDIA driver", HW.install_nvidia_cmd()) == 0:
-            QMessageBox.information(self, APP, "Done. Restart the PC to start using the NVIDIA driver.")
+            QMessageBox.information(self, APP, tr("Done. Restart the PC to start using the NVIDIA driver."))
+
+    # ---------------------------------------------------------------- fans
+    def page_fans(self) -> QWidget:
+        w, v = self.frame("Fans and temperature", "How fast the fans turn, how hot the PC is, and how each fan should run.")
+        v.addWidget(F.FansPanel(self, self.look.colours if theme else F.PLAIN))
+        v.addStretch()
+        return w
 
     # ---------------------------------------------------------------- tools
     def page_tools(self) -> QWidget:
         w, v = self.frame("System tools", "The PC's own tools, for when you need more than Control Centre.")
+        if self.r.have("future-copy-window"):
+            v.addWidget(self.copy_card())
         grid = QGridLayout()
         grid.setSpacing(14)
         for n, (title, what, cmd) in enumerate(TOOLS):
@@ -618,12 +642,30 @@ class ControlCentre(QMainWindow):
             ok = tool_available(cmd, self.r.have)
             b = button("Open" if ok else "Not installed", fn=lambda c=cmd: self.launch(c))
             b.setEnabled(ok)
-            b.setAccessibleName(f"Open {title}")
+            b.setAccessibleName(tr("Open {title}", title=title))
             cv.addWidget(b, 0, Qt.AlignLeft)
             grid.addWidget(f, n // 3, n % 3)
         v.addLayout(grid)
         v.addStretch()
         return w
+
+    def copy_card(self) -> QFrame:
+        f, cv = card()
+        cv.addWidget(label("Copying files"))
+        on = Switch("Use Future Copy when you paste files")
+        on.setChecked(S.future_copy_on())
+
+        def switched(yes: bool) -> None:
+            if not S.set_future_copy(yes):
+                QMessageBox.warning(self, APP, tr("Couldn't save this setting."))
+                on.blockSignals(True)
+                on.setChecked(not yes)
+                on.blockSignals(False)
+        on.toggled.connect(switched)
+        cv.addWidget(on)
+        cv.addWidget(label("Faster, asks file by file before replacing anything, and can be undone with Ctrl+Z. "
+                           "Switched off, the file manager copies the way it always did. It works straight away.", "muted"))
+        return f
 
     # ---------------------------------------------------------------- overview
     def page_home(self) -> QWidget:
@@ -645,10 +687,10 @@ class ControlCentre(QMainWindow):
             cv.addStretch()
             grid.addWidget(f, r, col)
 
-        tile(0, 0, "Memory", f"{o.ram_used_gb:g} of {o.ram_gb:g} GB", "in use", (o.ram_used_gb, o.ram_gb))
-        tile(0, 1, "Storage", f"{o.disk_free_gb:g} GB free", f"of {o.disk_gb:g} GB",
+        tile(0, 0, "Memory", tr("{o_ram_used_gb:g} of {o_ram_gb:g} GB", o_ram_used_gb=o.ram_used_gb, o_ram_gb=o.ram_gb), "in use", (o.ram_used_gb, o.ram_gb))
+        tile(0, 1, "Storage", tr("{o_disk_free_gb:g} GB free", o_disk_free_gb=o.disk_free_gb), f"of {o.disk_gb:g} GB",
              (o.disk_gb - o.disk_free_gb, o.disk_gb))
-        tile(0, 2, "Processor", f"{o.cores} cores", o.cpu)
+        tile(0, 2, "Processor", tr("{o_cores} cores", o_cores=o.cores), o.cpu)
         sets = []
         tgt = B.find_target(self.settings)
         if tgt:
@@ -658,7 +700,7 @@ class ControlCentre(QMainWindow):
              action=("Back up", lambda: self.go("backup")))
         ok, why = S.snapshots_available(self.r)
         snaps = S.list_snapshots(self.r) if ok else []
-        tile(1, 1, "Snapshots", f"{len(snaps)} saved" if ok else "Not available", snaps[0].date if snaps else why,
+        tile(1, 1, "Snapshots", tr("{snaps} saved", snaps=len(snaps)) if ok else "Not available", snaps[0].date if snaps else why,
              action=("Open", lambda: self.go("snapshots")))
         prot = S.firewall_on(self.r)
         tile(1, 2, "Protection", "Firewall on" if prot else "Firewall off",
@@ -668,8 +710,8 @@ class ControlCentre(QMainWindow):
         if AI is not None:
             v.addWidget(self.assistant_card())
         if o.battery or o.uptime:
-            v.addWidget(label("  ·  ".join(x for x in (f"Battery {o.battery}" if o.battery else "",
-                                                         f"Up for {o.uptime}" if o.uptime else "") if x), "muted"))
+            v.addWidget(label("  ·  ".join(x for x in (tr("Battery {o_battery}", o_battery=o.battery) if o.battery else "",
+                                                         tr("Up for {o_uptime}", o_uptime=o.uptime) if o.uptime else "") if x), "muted"))
         v.addStretch()
         return w
 
@@ -681,8 +723,8 @@ class ControlCentre(QMainWindow):
         row = QHBoxLayout()
         row.addWidget(label("Offline AI for Ultron (works with no internet)"), 1)
         combo = QComboBox()
-        combo.setAccessibleName("Offline AI")
-        names = {"auto": "Automatic", "on": "On", "off": "Off"}
+        combo.setAccessibleName(tr("Offline AI"))
+        names = {"auto": tr("Automatic"), "on": tr("On"), "off": tr("Off")}
         combo.addItems([names[m] for m in AI.MODES])
         combo.setCurrentIndex(AI.MODES.index(AI.mode()))
         row.addWidget(combo)
@@ -697,9 +739,11 @@ class ControlCentre(QMainWindow):
             AI.set_mode(AI.MODES[i])
             if hasattr(AI, "write_goose_config"):
                 AI.write_goose_config()
-            state.setText(AI.describe() + "  It takes effect the next time you log in.")
+            state.setText(AI.describe() + tr("  It takes effect the next time you log in."))
         combo.currentIndexChanged.connect(changed)
         self.ai_combo = combo
+        if VOICE is not None and VOICE.installed():
+            cv.addLayout(self.voice_row())
         strong = AI.strong_model() if hasattr(AI, "strong_model") else None
         if strong:
             r2 = QHBoxLayout()
@@ -707,21 +751,61 @@ class ControlCentre(QMainWindow):
                 r2.addWidget(label("Using the stronger offline AI: better at tasks with several steps."), 1)
                 r2.addWidget(button("Remove it", fn=lambda: self.remove_strong(strong)))
             else:
-                r2.addWidget(label("Stronger offline AI: better answers and better at doing tasks for you. "
-                                   f"One download of about {AI.STRONG_SIZE.get(strong, 'a few GB')}.", "muted"), 1)
+                r2.addWidget(label(tr("Stronger offline AI: better answers and better at doing tasks for you. One download of about {size}.",
+                                      size=AI.STRONG_SIZE.get(strong, tr("a few GB"))), "muted"), 1)
                 r2.addWidget(button("Download it", primary=True, fn=lambda: self.download_strong(strong)))
             cv.addLayout(r2)
         return f
 
+    def voice_row(self) -> QVBoxLayout:
+        """Talking to Ultron: on or off, and which voice."""
+        box = QVBoxLayout()
+        row = QHBoxLayout()
+        on = QCheckBox(tr("Talk to Ultron out loud"))
+        on.setChecked(VOICE.enabled())
+        pick = QComboBox()
+        pick.setAccessibleName(tr("Ultron's voice"))
+        names = VOICE.voices()
+        for key, name in names.items():
+            pick.addItem(tr(name), key)
+        pick.setCurrentIndex(max(0, pick.findData(VOICE.voice())))
+        hear = button("Hear it", fn=lambda: self.hear_voice())
+        row.addWidget(on, 1)
+        row.addWidget(pick)
+        row.addWidget(hear)
+
+        def switched(yes: bool) -> None:
+            VOICE.set_enabled(yes)
+            pick.setEnabled(yes)
+            hear.setEnabled(yes)
+        on.toggled.connect(switched)
+        pick.currentIndexChanged.connect(lambda _i: VOICE.set_voice(pick.currentData()))
+        pick.setEnabled(on.isChecked())
+        hear.setEnabled(on.isChecked())
+        self.voice_on, self.voice_pick = on, pick
+        box.addLayout(row)
+        box.addWidget(label("Press the Orb and speak. The microphone is only on while the Orb is green, and your "
+                            "voice is never saved or sent anywhere. Uses about 450 MB of memory while you talk.",
+                            "muted"))
+        return box
+
+    def hear_voice(self) -> None:
+        """Play a sample in its own process, so its memory goes straight back."""
+        old = getattr(self, "_sample", None)
+        if old is not None and old.state() != QProcess.NotRunning:
+            return                                      # still speaking
+        p = QProcess(self)
+        self._sample = p
+        p.start("future-voice", ["say", VOICE.SAMPLE])
+
     def download_strong(self, model: str) -> None:
         from future_orb.client import UltronClient, UltronError
         size = AI.STRONG_SIZE.get(model, "a few GB")
-        if QMessageBox.question(self, APP, f"Download the stronger offline AI ({model}, about {size})? "
-                                "It can take a while on a slow connection. You can keep using the PC meanwhile.",
+        if QMessageBox.question(self, APP, tr("Download the stronger offline AI ({model}, about {size})? It can take a while on a slow connection. You can keep using the PC meanwhile.", model=model, size=size),
                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
             return
         dlg = QDialog(self)
-        dlg.setWindowTitle("Downloading the stronger offline AI")
+        dlg.setWindowTitle(tr("Downloading the stronger offline AI"))
         dv = QVBoxLayout(dlg)
         status = label("Starting…")
         bar = QProgressBar()
@@ -750,13 +834,12 @@ class ControlCentre(QMainWindow):
         dlg.close()
         ok, err = box.get("ok", (False, "stopped"))
         if not ok:
-            QMessageBox.warning(self, APP, f"The download didn't finish. {err}\n\nCheck the internet connection "
-                                "and try again.")
+            QMessageBox.warning(self, APP, tr("The download didn't finish. {err}\n\nCheck the internet connection and try again.", err=err))
             return
         AI.set_strong(True)
         AI.write_goose_config()
-        QMessageBox.information(self, APP, "The stronger offline AI is ready. Ultron uses it from the next time "
-                                "you log in.")
+        QMessageBox.information(self, APP, tr("The stronger offline AI is ready. Ultron uses it from the next time "
+                                "you log in."))
         self.refresh()
 
     @staticmethod
@@ -768,7 +851,7 @@ class ControlCentre(QMainWindow):
 
     def remove_strong(self, model: str) -> None:
         from future_orb.client import UltronClient
-        if QMessageBox.question(self, APP, "Remove the stronger offline AI and go back to the standard one?",
+        if QMessageBox.question(self, APP, tr("Remove the stronger offline AI and go back to the standard one?"),
                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
         AI.set_strong(False)
@@ -800,7 +883,7 @@ class ControlCentre(QMainWindow):
         for name, hexv in theme.ACCENTS.items():
             b = QPushButton()
             b.setFixedSize(36, 36)
-            b.setToolTip(name)
+            b.setToolTip(tr(name))
             ring = f"3px solid {self.look.colours['ink']}" if name == self.look.accent else "none"
             b.setStyleSheet(f"QPushButton {{ background:{hexv}; border-radius:18px; border:{ring}; padding:0; }}")
             b.clicked.connect(lambda _=False, n=name: self.set_look(accent=n))
@@ -808,6 +891,7 @@ class ControlCentre(QMainWindow):
         sw.addStretch()
         cv.addLayout(sw)
         v.addWidget(f)
+        v.addWidget(self.glass_card())
         f2, cv2 = card()
         cv2.addWidget(label("Wallpaper"))
         walls = QListWidget()
@@ -835,8 +919,39 @@ class ControlCentre(QMainWindow):
         v.addStretch()
         return w
 
+    def glass_card(self) -> QWidget:
+        """Future Glass: how see-through the panels, menus and window frames are."""
+        from future_welcome import glass
+        f, cv = card()
+        cv.addWidget(label("See-through look"))
+        row = QHBoxLayout()
+        self.glass_btns = {}
+        tips = {"auto": tr("FutureOS New Dawn picks what suits this PC"), "glass": tr("See-through, with blur and gentle movement"),
+                "lite": tr("Nearly solid, with no blur. Lighter on the graphics"), "solid": tr("Nothing is see-through")}
+        for key, name in glass.CHOICES.items():
+            b = button(name, self.look.glass == key, fn=lambda k=key: self.set_look(glass=k))
+            b.setToolTip(tips[key])
+            b.setAccessibleDescription(tips[key] + (tr(". Chosen now") if self.look.glass == key else ""))
+            self.glass_btns[key] = b
+            row.addWidget(b)
+        row.addStretch()
+        cv.addLayout(row)
+        s = glass.state()
+        now = tr("In use now: {look}. {why}", look=tr(glass.CHOICES[glass.level()]), why=tr(s.get("why", ""))).strip()
+        cv.addWidget(label(now, "muted"))
+        names = QCheckBox(tr("Show app names under the icons on the bottom bar"))
+        names.setChecked(self.look.bar_names)
+        names.toggled.connect(self.set_bar_names)
+        cv.addWidget(names)
+        cv.addWidget(label("To stop windows and menus moving, open More settings, then Animations, and set the speed to Instant.", "muted"))
+        return f
+
+    def set_bar_names(self, on: bool) -> None:
+        self.look.bar_names = on
+        self.r.run(["future-glass", "names", "on" if on else "off"])
+
     def pick_wallpaper(self) -> None:
-        p, _ = QFileDialog.getOpenFileName(self, "Wallpaper", str(Path.home() / "Pictures"),
+        p, _ = QFileDialog.getOpenFileName(self, tr("Wallpaper"), str(Path.home() / "Pictures"),
                                            "Pictures (*.png *.jpg *.jpeg *.webp)")
         if p:
             self.set_look(wallpaper=p)
@@ -849,7 +964,7 @@ class ControlCentre(QMainWindow):
         self._style()
         self.show_page(self.nav.currentRow())
         if problems:
-            self.statusBar().showMessage("Couldn't change: " + ", ".join(problems), 6000)
+            self.statusBar().showMessage(tr("Couldn't change: ") + ", ".join(problems), 6000)
 
     # ---------------------------------------------------------------- Wi-Fi
     def page_wifi(self) -> QWidget:
@@ -881,11 +996,11 @@ class ControlCentre(QMainWindow):
     def join_wifi(self, n) -> None:
         pw = ""
         if n.secure and not n.active:
-            pw, ok = QInputDialog.getText(self, "Wi-Fi", f"Password for {n.ssid}:", QLineEdit.Password)
+            pw, ok = QInputDialog.getText(self, tr("Wi-Fi"), tr("Password for {n_ssid}:", n_ssid=n.ssid), QLineEdit.Password)
             if not ok:
                 return
         ok, msg = WS.wifi_connect(n.ssid, pw, self.r)
-        QMessageBox.information(self, APP, msg)
+        QMessageBox.information(self, APP, tr(msg))
         self.show_page(self.nav.currentRow())
 
     # ---------------------------------------------------------------- display and sound
@@ -918,7 +1033,7 @@ class ControlCentre(QMainWindow):
         cv2.addWidget(label("Screens"))
         outs = S.outputs(self.r)
         if not outs:
-            cv2.addWidget(label("Screen settings are available in the Future OS desktop session.", "muted"))
+            cv2.addWidget(label("Screen settings are available in the FutureOS New Dawn desktop session.", "muted"))
         for o in outs:
             r2 = QHBoxLayout()
             r2.addWidget(label(f"{o.name}   {o.mode}"), 1)
@@ -940,8 +1055,8 @@ class ControlCentre(QMainWindow):
         r3 = QHBoxLayout()
         r3.addWidget(label("Tablet mode: bigger buttons and spacing for fingers"), 1)
         tm = QComboBox()
-        tm.setAccessibleName("Tablet mode")
-        names = {"auto": "Automatic", "on": "Always on", "off": "Off"}
+        tm.setAccessibleName(tr("Tablet mode"))
+        names = {"auto": tr("Automatic"), "on": tr("Always on"), "off": tr("Off")}
         tm.addItems([names[m] for m in S.TABLET_MODES])
         tm.setCurrentIndex(S.TABLET_MODES.index(S.tablet_mode(self.r)))
         tm.currentIndexChanged.connect(lambda i: S.set_tablet_mode(self.r, S.TABLET_MODES[i]))
@@ -957,6 +1072,68 @@ class ControlCentre(QMainWindow):
         v.addStretch()
         return w
 
+    # ---------------------------------------------------------------- language
+    def page_language(self) -> QWidget:
+        w, v = self.frame("Language and keyboard", "The language of the desktop, of the Future apps and of most other programs.")
+        rows, now = LANG.languages(), LANG.chosen()
+        f, cv = card()
+        cv.addWidget(label("Language"))
+        self.language = QComboBox()
+        self.language.setAccessibleName(tr("Language"))
+        for x in rows:
+            self.language.addItem(x["own"] if x["own"] == x["english"] else f"{x['own']}  ({x['english']})", x["code"])
+        self.language.setCurrentIndex(max(0, self.language.findData(now)))
+        cv.addWidget(self.language)
+        self.language_keys = QCheckBox(tr("Use this language's keyboard on my desktop too"))
+        cv.addWidget(self.language_keys)
+        cv.addWidget(label("The login screen and the disk password keep the keyboard they have now, so your passwords still work.", "muted"))
+        about = label("", "muted")
+        cv.addWidget(about)
+        row = QHBoxLayout()
+        use = button("Use this language", True, lambda: self.use_language())
+        more = button("Add typing for this language", fn=lambda: self.add_typing())
+        row.addWidget(use)
+        row.addWidget(more)
+        row.addStretch()
+        cv.addLayout(row)
+        v.addWidget(f)
+
+        def picked(*_) -> None:
+            code = self.language.currentData()
+            use.setEnabled(code != LANG.chosen() or self.language_keys.isChecked())
+            more.setVisible(code in LANG.TYPING)
+            done = code.startswith("en") or {LANG.catalogue(code), code} & set(LANG.drafted())
+            about.setText(tr("Written in English.") if code.startswith("en") else
+                          tr("The Future apps have a first translation, made by a computer and not checked by a person yet. The rest of the desktop is translated by KDE.") if done else
+                          tr("The desktop is translated by KDE. The Future apps don't have this language yet and stay in English."))
+        self.language.currentIndexChanged.connect(picked)
+        self.language_keys.toggled.connect(picked)
+        picked()
+        f2, cv2 = card()
+        cv2.addWidget(label("Keyboard"))
+        cv2.addWidget(label("Add more keyboards, or change how quickly keys repeat.", "muted"))
+        cv2.addWidget(button("Keyboard settings…", fn=lambda: self.launch(["systemsettings", "kcm_keyboard"])), 0, Qt.AlignLeft)
+        v.addWidget(f2)
+        v.addStretch()
+        return w
+
+    def use_language(self) -> None:
+        if not self.wait(LANG.choose, self.language.currentData(), self.language_keys.isChecked(), lambda cmd: self.r.run(cmd, timeout=600)[0]):
+            QMessageBox.information(self, APP, tr("The language was not changed."))
+            return
+        box = QMessageBox(QMessageBox.Question, APP, tr("The new language starts the next time you log in. Log out now? Save your work first."), parent=self)
+        out = box.addButton(tr("Log out…"), QMessageBox.AcceptRole)
+        box.addButton(tr("Later"), QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is out:
+            self.launch(["qdbus6", "org.kde.LogoutPrompt", "/LogoutPrompt", "promptLogout"])
+        self.refresh()
+
+    def add_typing(self) -> None:
+        if self.admin(tr("Adding typing"), "typing", self.language.currentData()) == 0:
+            QMessageBox.information(self, APP, tr("Typing is added. Choose Fcitx 5 under Virtual Keyboard in the keyboard settings, then log in again."))
+            self.launch(["systemsettings", "kcm_virtualkeyboard"])
+
     # ---------------------------------------------------------------- updates
     def page_updates(self) -> QWidget:
         w, v = self.frame("Updates", "Security fixes and new versions of the apps and the system.")
@@ -964,11 +1141,11 @@ class ControlCentre(QMainWindow):
         ups = S.list_updates(self.r)
         sec = sum(u.security for u in ups)
         cv.addWidget(label("You're up to date" if not ups else
-                           f"{len(ups)} update{'s' if len(ups) != 1 else ''} ready" +
+                           tr("{ups} update{s_if} ready", ups=len(ups), s_if='s' if len(ups) != 1 else '') +
                            (f", {sec} for security" if sec else ""), "big"))
         if ups:
             t = QTableWidget(len(ups), 3)
-            t.setHorizontalHeaderLabels(["App or part", "New version", "Now"])
+            t.setHorizontalHeaderLabels([tr("App or part"), tr("New version"), tr("Now")])
             t.verticalHeader().hide()
             t.setEditTriggers(QAbstractItemView.NoEditTriggers)
             for i, u in enumerate(ups):
@@ -994,7 +1171,7 @@ class ControlCentre(QMainWindow):
         auto = Switch("Install security updates automatically")
         auto.setChecked(S.auto_updates_on(self.r))
         auto.toggled.connect(lambda on: self.wait(S.set_auto_updates, self.r, on) or self.statusBar().showMessage(
-            "Couldn't change automatic updates", 5000))
+            tr("Couldn't change automatic updates"), 5000))
         cv2.addWidget(auto)
         v.addWidget(f2)
         v.addStretch()
@@ -1019,7 +1196,7 @@ class ControlCentre(QMainWindow):
         f, cv = card()
         snaps = S.list_snapshots(self.r)
         t = QTableWidget(len(snaps), 3)
-        t.setHorizontalHeaderLabels(["When", "What", "#"])
+        t.setHorizontalHeaderLabels([tr("When"), tr("What"), "#"])
         t.verticalHeader().hide()
         t.setSelectionBehavior(QAbstractItemView.SelectRows)
         t.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -1053,32 +1230,30 @@ class ControlCentre(QMainWindow):
         return w
 
     def make_snapshot(self) -> None:
-        text, ok = QInputDialog.getText(self, "Make a snapshot", "Describe it (optional):", text="Manual snapshot")
+        text, ok = QInputDialog.getText(self, tr("Make a snapshot"), tr("Describe it (optional):"), text=tr("Manual snapshot"))
         if ok:
             good, out = self.wait(S.create_snapshot, self.r, text)
             if not good:
-                QMessageBox.warning(self, APP, f"Couldn't make the snapshot.\n\n{out[-400:]}")
+                QMessageBox.warning(self, APP, tr("Couldn't make the snapshot.\n\n{out_400}", out_400=out[-400:]))
             self.show_page(self.nav.currentRow())
 
     def delete_snapshot(self, n) -> None:
         if n is None:
             return
-        if QMessageBox.question(self, APP, f"Delete snapshot {n}?") == QMessageBox.Yes:
+        if QMessageBox.question(self, APP, tr("Delete snapshot {n}?", n=n)) == QMessageBox.Yes:
             good, out = self.wait(S.delete_snapshot, self.r, n)
             if not good:
-                QMessageBox.warning(self, APP, f"Couldn't delete it.\n\n{out[-400:]}")
+                QMessageBox.warning(self, APP, tr("Couldn't delete it.\n\n{out_400}", out_400=out[-400:]))
             self.show_page(self.nav.currentRow())
 
     def rollback(self, n) -> None:
         if n is None:
-            QMessageBox.information(self, APP, "Choose a snapshot first.")
+            QMessageBox.information(self, APP, tr("Choose a snapshot first."))
             return
-        r = QMessageBox.question(self, "Go back to a snapshot",
-                                 f"System files go back to how they were in snapshot {n}. Your files in Home stay as "
-                                 "they are. A snapshot of how things are now is made first, so you can undo this.\n\n"
-                                 "Restart afterwards. Go ahead?")
+        r = QMessageBox.question(self, tr("Go back to a snapshot"),
+                                 tr("System files go back to how they were in snapshot {n}. Your files in Home stay as they are. A snapshot of how things are now is made first, so you can undo this.\n\nRestart afterwards. Go ahead?", n=n))
         if r == QMessageBox.Yes and self.admin(f"Going back to snapshot {n}", "snapshot-rollback", str(n)) == 0:
-            if QMessageBox.question(self, APP, "Done. Restart now?") == QMessageBox.Yes:
+            if QMessageBox.question(self, APP, tr("Done. Restart now?")) == QMessageBox.Yes:
                 self.launch(["systemctl", "reboot"])
         self.show_page(self.nav.currentRow())
 
@@ -1095,20 +1270,20 @@ class ControlCentre(QMainWindow):
         self.drive_box.setMinimumWidth(380)
         ds = B.drives()
         if s.target:
-            self.drive_box.addItem(f"{s.target}" + ("" if tgt else "  (not plugged in)"), (s.target, s.drive_uuid))
+            self.drive_box.addItem(f"{s.target}" + ("" if tgt else tr("  (not plugged in)")), (s.target, s.drive_uuid))
         for d in ds:
             path = str(Path(d.mount) / "FutureBackup")
             if path != s.target:
-                self.drive_box.addItem(f"{'🔌 ' if d.removable else ''}{d.label}  ({d.free_gb:g} GB free of {d.size_gb:g})",
+                self.drive_box.addItem(("🔌 " if d.removable else "") + tr("{name}  ({free:g} GB free of {size:g})", name=d.label, free=d.free_gb, size=d.size_gb),
                                        (path, d.uuid))
         if not self.drive_box.count():
-            self.drive_box.addItem("Plug in a USB drive, or choose a folder", None)
+            self.drive_box.addItem(tr("Plug in a USB drive, or choose a folder"), None)
         self.drive_box.currentIndexChanged.connect(self.drive_changed)
         row.addWidget(self.drive_box, 1)
         row.addWidget(button("Choose a folder…", fn=self.pick_target))
         cv.addLayout(row)
         sched = QComboBox()
-        sched.addItems(["Every day", "Every week", "Only when I click Back up now"])
+        sched.addItems(tr(["Every day", "Every week", "Only when I click Back up now"]))
         sched.setCurrentIndex({"daily": 0, "weekly": 1, "off": 2}.get(s.schedule, 0))
         sched.currentIndexChanged.connect(lambda i: self.set_schedule(["daily", "weekly", "off"][i]))
         r2 = QHBoxLayout()
@@ -1141,7 +1316,7 @@ class ControlCentre(QMainWindow):
             it.setData(Qt.UserRole, str(b.path))
             lst.addItem(it)
         if not sets:
-            it = QListWidgetItem("No backups on this drive yet." if tgt else "Plug in your backup drive to see its backups.")
+            it = QListWidgetItem(tr("No backups on this drive yet.") if tgt else tr("Plug in your backup drive to see its backups."))
             it.setFlags(Qt.NoItemFlags)
             lst.addItem(it)
         lst.itemDoubleClicked.connect(lambda it: self.open_restore(it))
@@ -1156,7 +1331,7 @@ class ControlCentre(QMainWindow):
         if self.thread is not None:
             self.bk_btn.setEnabled(False)
             self.bk_progress.show()
-            self.bk_status.setText("Backing up…")
+            self.bk_status.setText(tr("Backing up…"))
         return w
 
     def drive_changed(self, i: int) -> None:
@@ -1166,7 +1341,7 @@ class ControlCentre(QMainWindow):
             self.settings.save()
 
     def pick_target(self) -> None:
-        d = QFileDialog.getExistingDirectory(self, "Back up into", "/media")
+        d = QFileDialog.getExistingDirectory(self, tr("Back up into"), "/media")
         if d:
             self.settings.target = str(Path(d) / "FutureBackup") if Path(d).name != "FutureBackup" else d
             self.settings.drive_uuid = next((x.uuid for x in B.drives() if d.startswith(x.mount)), "")
@@ -1181,20 +1356,20 @@ class ControlCentre(QMainWindow):
     def backup_now(self) -> None:
         s = self.settings
         if not s.target:
-            QMessageBox.information(self, APP, "Choose where to back up first: plug in a USB drive or choose a folder.")
+            QMessageBox.information(self, APP, tr("Choose where to back up first: plug in a USB drive or choose a folder."))
             return
         target = Path(s.target)
         if not B.find_target(s):
             try:
                 target.mkdir(parents=True, exist_ok=True)
             except OSError:
-                QMessageBox.information(self, APP, "The backup drive isn't plugged in.")
+                QMessageBox.information(self, APP, tr("The backup drive isn't plugged in."))
                 return
         self.bk_btn.setEnabled(False)
         self.bk_progress.setRange(0, 100)
         self.bk_progress.setValue(0)
         self.bk_progress.show()
-        self.bk_status.setText("Backing up…")
+        self.bk_status.setText(tr("Backing up…"))
         self.thread = QThread(self)
         self.worker = BackupWorker(s, target)
         self.worker.moveToThread(self.thread)
@@ -1206,7 +1381,7 @@ class ControlCentre(QMainWindow):
     def backup_progress(self, pct: int, text: str) -> None:
         if self.pages.get("backup") is self.stack.currentWidget():
             self.bk_progress.setValue(pct)
-            self.bk_status.setText(f"Backing up… {pct} %")
+            self.bk_status.setText(tr("Backing up… {pct} %", pct=pct))
 
     def backup_done(self, bset, error: str) -> None:
         self.thread.quit()
@@ -1215,13 +1390,13 @@ class ControlCentre(QMainWindow):
         if error:
             QMessageBox.warning(self, APP, error)
         else:
-            self.statusBar().showMessage(f"Backup finished: {bset.label}", 8000)
+            self.statusBar().showMessage(tr("Backup finished: {bset_label}", bset_label=bset.label), 8000)
         if self.nav.currentRow() == [p[0] for p in PAGES].index("backup"):
             self.show_page(self.nav.currentRow())
 
     def open_restore(self, it) -> None:
         if not it or not it.data(Qt.UserRole):
-            QMessageBox.information(self, APP, "Choose a backup in the list first.")
+            QMessageBox.information(self, APP, tr("Choose a backup in the list first."))
             return
         p = Path(it.data(Qt.UserRole))
         import time
@@ -1234,7 +1409,7 @@ class ControlCentre(QMainWindow):
         fw = Switch("Firewall: block connections nobody asked for")
         fw.setChecked(S.firewall_on(self.r))
         fw.toggled.connect(lambda on: self.wait(S.set_firewall, self.r, on) or (
-            QMessageBox.warning(self, APP, "Couldn't change the firewall."), fw.blockSignals(True),
+            QMessageBox.warning(self, APP, tr("Couldn't change the firewall.")), fw.blockSignals(True),
             fw.setChecked(not on), fw.blockSignals(False)))
         cv.addWidget(fw)
         shield = S.shield_active(self.r)
@@ -1263,7 +1438,7 @@ class ControlCentre(QMainWindow):
                 WS.apply_privacy(choices, self.r)
         for sw in (recent, crash, ai):
             sw.toggled.connect(save_privacy)
-        cv2.addWidget(label("Future OS sends nothing about you unless you turn it on here.", "muted"))
+        cv2.addWidget(label("FutureOS New Dawn sends nothing about you unless you turn it on here.", "muted"))
         v.addWidget(f2)
         v.addStretch()
         return w
@@ -1288,8 +1463,8 @@ class ControlCentre(QMainWindow):
         o = S.overview()
         w, v = self.frame("About this computer")
         f, cv = card()
-        rows = [("System", o.os), ("Computer name", o.hostname), ("Processor", f"{o.cpu} ({o.cores} cores)"),
-                ("Memory", f"{o.ram_gb:g} GB"), ("Storage", f"{o.disk_gb:g} GB ({o.disk_free_gb:g} GB free)")]
+        rows = [("System", o.os), ("Computer name", o.hostname), ("Processor", tr("{o_cpu} ({o_cores} cores)", o_cpu=o.cpu, o_cores=o.cores)),
+                ("Memory", f"{o.ram_gb:g} GB"), ("Storage", tr("{o_disk_gb:g} GB ({o_disk_free_gb:g} GB free)", o_disk_gb=o.disk_gb, o_disk_free_gb=o.disk_free_gb))]
         g = QGridLayout()
         for i, (k, val) in enumerate(rows):
             g.addWidget(label(k, "muted"), i, 0)
@@ -1297,22 +1472,23 @@ class ControlCentre(QMainWindow):
         cv.addLayout(g)
         cv.addWidget(button("Rename this computer…", fn=self.rename), 0, Qt.AlignLeft)
         v.addWidget(f)
-        v.addWidget(label("Future OS is free software built on Debian, KDE Plasma and many open-source projects.", "muted"))
+        v.addWidget(label("FutureOS New Dawn is free software built on Debian, KDE Plasma and many open-source projects.", "muted"))
+        v.addWidget(label(tr("Designed by Toparma Ltd") + "  ·  © 2026 Toparma Ltd", "muted"))
         v.addStretch()
         return w
 
     def rename(self) -> None:
-        name, ok = QInputDialog.getText(self, APP, "New computer name (letters, numbers and dashes):")
+        name, ok = QInputDialog.getText(self, APP, tr("New computer name (letters, numbers and dashes):"))
         if ok and name.strip():
             good, msg = self.wait(S.set_hostname, self.r, name.strip())
             if not good:
-                QMessageBox.warning(self, APP, msg or "Couldn't rename the computer.")
+                QMessageBox.warning(self, APP, tr(msg) or tr("Couldn't rename the computer."))
             self.show_page(self.nav.currentRow())
 
     def closeEvent(self, e) -> None:
         if self.thread is not None:
-            QMessageBox.information(self, APP, "A backup is still running. Please wait for it to finish "
-                                               "before closing Control Centre.")
+            QMessageBox.information(self, APP, tr("A backup is still running. Please wait for it to finish "
+                                               "before closing Control Centre."))
             e.ignore()
             return
         super().closeEvent(e)
@@ -1337,7 +1513,7 @@ def backup_now_cli(quiet: bool) -> int:
     if not quiet:
         print(f"Backed up to {b.path}")
     subprocess.run(["notify-send", "-a", "Future Backup", "-i", "drive-removable-media", "Backup finished",
-                    f"Your files were copied to the backup drive ({b.label})."], check=False)
+                    tr("Your files were copied to the backup drive ({b_label}).", b_label=b.label)], check=False)
     return 0
 
 

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ultron Chat
+GenericName=AI Assistant
+Comment=Chat with Ultron, ask about your documents and keep projects together
+Exec=future-ultron-chat
+Icon=future-chat
+Categories=Utility;Office;
+Keywords=ultron;chat;ai;assistant;ask;goose;project;write;code;
+StartupNotify=true
+StartupWMClass=future-ultron-chat

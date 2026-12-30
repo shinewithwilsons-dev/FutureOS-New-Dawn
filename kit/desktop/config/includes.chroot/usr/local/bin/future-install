@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# "Install FutureOS New Dawn", in the light or dark look of the desktop: how bright its windows are says which
+B=$(kreadconfig6 --file kdeglobals --group Colors:Window --key BackgroundNormal 2>/dev/null | cut -d, -f1)
+case "$B" in [0-9]|[0-9][0-9]) LOOK=dark ;; *) LOOK=light ;; esac
+xhost +si:localuser:root >/dev/null 2>&1 || true        # the installer's window belongs to root
+pkexec /usr/libexec/future-installer "$LOOK"
+R=$?
+xhost -si:localuser:root >/dev/null 2>&1 || true
+exit $R

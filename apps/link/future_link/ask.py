@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """future-link-ask KEY DEVICE: run one Future Link shortcut and send the answer to the phone."""
 from __future__ import annotations
 

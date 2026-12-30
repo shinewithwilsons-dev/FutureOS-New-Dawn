@@ -1,5 +1,6 @@
 #!/bin/sh
-# Future Link: phones and tablets alongside Future OS (KDE Connect underneath) with Ultron shortcuts.
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# Future Link: phones and tablets alongside FutureOS New Dawn (KDE Connect underneath) with Ultron shortcuts.
 # KDE Connect's ports are opened for the local network only, on first boot (ufw can't load rules in a chroot).
 set -e
 /opt/future-apps/venv/bin/pip install --no-cache-dir /opt/future-link

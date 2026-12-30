@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """.mydoc: Future Write's own document format.
 
 A .mydoc file is a ZIP archive (like .docx/.odt) holding:
@@ -15,6 +16,7 @@ import time
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+from .i18n import tr
 
 MIMETYPE = "application/x-future-mydoc"
 VERSION = 1
@@ -56,17 +58,17 @@ def load(path: str | Path) -> MyDoc:
     try:
         z = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as exc:
-        raise MyDocError(f"Not a .mydoc file: {exc}") from exc
+        raise MyDocError(tr("Not a .mydoc file: {exc}", exc=exc)) from exc
     with z:
         names = set(z.namelist())
         if "mimetype" not in names or z.read("mimetype").decode(errors="replace") != MIMETYPE:
-            raise MyDocError("Not a .mydoc file (missing or wrong mimetype)")
+            raise MyDocError(tr("Not a .mydoc file (missing or wrong mimetype)"))
         for info in z.infolist():
             if info.file_size > MAX_MEMBER:
-                raise MyDocError(f"{info.filename} is too large")
+                raise MyDocError(tr("{info_filename} is too large", info_filename=info.filename))
         meta = json.loads(z.read("meta.json")) if "meta.json" in names else {}
         if int(meta.get("version", 1)) > VERSION:
-            raise MyDocError("This document was made by a newer Future Write")
+            raise MyDocError(tr("This document was made by a newer Future Write"))
         html = z.read("content.html").decode("utf-8") if "content.html" in names else ""
         media = {}
         for n in names:
@@ -79,7 +81,7 @@ def _safe(name: str) -> str:
     """Flatten a member name so it can never escape media/."""
     base = PurePosixPath(name.replace("\\", "/")).name
     if not base or base in (".", ".."):
-        raise MyDocError(f"Bad media name {name!r}")
+        raise MyDocError(tr("Bad media name {name!r}", name=name))
     return base
 
 

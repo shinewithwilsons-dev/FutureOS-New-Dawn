@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Sheets data model: workbook, sheets, cells, recalculation, files.
 
 .mysheet is a ZIP (like .mydoc): mimetype, meta.json, sheets.json.
@@ -9,6 +10,7 @@ import csv
 import datetime as _dt
 import io
 import json
+import re
 import time
 import zipfile
 from dataclasses import dataclass, field
@@ -16,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from . import formula as F
+from .i18n import tr
 
 MIMETYPE = "application/x-future-mysheet"
 VERSION = 1
@@ -281,21 +284,21 @@ class Workbook:
         ext = path.suffix.lower()
         if ext in (".csv", ".tsv", ".txt"):
             return cls.load_csv(path)
-        if ext in (".xlsx", ".xlsm"):
+        if ext in (".xlsx", ".xlsm", ".xltx", ".xltm"):
             return cls.load_xlsx(path)
         try:
             z = zipfile.ZipFile(path)
         except (zipfile.BadZipFile, OSError) as exc:
-            raise SheetFileError(f"Not a .mysheet file: {exc}") from exc
+            raise SheetFileError(tr("Not a .mysheet file: {exc}", exc=exc)) from exc
         with z:
             if "mimetype" not in z.namelist() or z.read("mimetype").decode(errors="replace") != MIMETYPE:
-                raise SheetFileError("Not a .mysheet file")
+                raise SheetFileError(tr("Not a .mysheet file"))
             for info in z.infolist():
                 if info.file_size > MAX_MEMBER:
-                    raise SheetFileError(f"{info.filename} is too large")
+                    raise SheetFileError(tr("{info_filename} is too large", info_filename=info.filename))
             data = json.loads(z.read("sheets.json"))
             if int(data.get("version", 1)) > VERSION:
-                raise SheetFileError("This file was made by a newer Future Sheets")
+                raise SheetFileError(tr("This file was made by a newer Future Sheets"))
             wb = cls.from_json(data)
             if "meta.json" in z.namelist():
                 wb.meta = json.loads(z.read("meta.json"))
@@ -335,6 +338,8 @@ class Workbook:
             for (r, c), cell in s.cells.items():
                 v = parse_literal(cell.raw) if not cell.raw.startswith("=") else cell.raw
                 xc = ws.cell(row=r + 1, column=c + 1, value=v)
+                if isinstance(v, str) and not cell.raw.startswith("="):
+                    xc.data_type = "s"                  # words that begin with = are still words
                 st = cell.style
                 if st.get("bold") or st.get("italic") or st.get("fg") or st.get("underline") or st.get("size"):
                     xc.font = Font(bold=st.get("bold", False), italic=st.get("italic", False),
@@ -350,34 +355,61 @@ class Workbook:
                 if fmt == "number":
                     xc.number_format = "#,##0" + ("." + "0" * d if d else "")
                 elif fmt == "currency":
-                    xc.number_format = "£#,##0" + ("." + "0" * d if d else "")
+                    xc.number_format = f'"{st.get("sym", "£")}"#,##0' + ("." + "0" * d if d else "")
                 elif fmt == "percent":
                     xc.number_format = "0" + ("." + "0" * d if d else "") + "%"
                 elif fmt == "date":
                     xc.number_format = "DD/MM/YYYY"
             for c, w in s.col_widths.items():
-                ws.column_dimensions[F.num_to_col(c)].width = max(4, w / 7)
+                ws.column_dimensions[F.num_to_col(c)].width = max(1, (w - 5) / 7)
+            for r, h in s.row_heights.items():
+                ws.row_dimensions[r + 1].height = h * .75
             if s.freeze_rows:
                 ws.freeze_panes = f"A{s.freeze_rows + 1}"
         x.save(path)
 
     @classmethod
     def load_xlsx(cls, path: Path) -> "Workbook":
+        if not Path(path).stat().st_size:       # "New sheet" in a file manager makes a file with nothing in it
+            return cls()
         from openpyxl import load_workbook
+        from .formats.xls_in import keep_text, number_look, settle
         try:
             x = load_workbook(path, data_only=False)
         except Exception as exc:     # openpyxl raises many kinds
-            raise SheetFileError(f"Could not read {Path(path).name}: {exc}") from exc
+            raise SheetFileError(tr("Could not read {path_name}: {exc}", path_name=Path(path).name, exc=exc)) from exc
         wb = cls()
-        wb.sheets = []
+        wb.sheets, plan, lost = [], [], []
+        miss = lambda w: None if w in lost else lost.append(w)
         for ws in x.worksheets:
             s = Sheet(ws.title)
+            for d in ws.column_dimensions.values():
+                if d.width and d.customWidth:
+                    for c in range(d.min or 1, min(d.max or d.min or 1, 400) + 1):
+                        s.col_widths[c - 1] = max(12, round(d.width * 7 + 5))
+            for r, d in ws.row_dimensions.items():
+                if d.height and d.customHeight:
+                    s.row_heights[r - 1] = max(8, round(d.height / .75))
+            for there, words in ((ws._charts, "charts"), (ws._images, "pictures"), (len(ws.conditional_formatting), "colours that depend on the numbers"),
+                                 (ws.merged_cells.ranges, "joined cells (shown side by side)")):
+                if there:
+                    miss(words)
             for row in ws.iter_rows():
                 for xc in row:
                     if xc.value is None:
                         continue
                     v = xc.value
-                    if isinstance(v, (_dt.datetime, _dt.date)):
+                    if hasattr(v, "text") and isinstance(v.text, str):      # a formula that fills several cells
+                        v = v.text if v.text.startswith("=") else "=" + v.text
+                    if xc.data_type == "f" and isinstance(v, str):
+                        raw = re.sub(r"_xlfn\.(?:_xlws\.)?|_xlpm\.", "", v)
+                        plan.append((len(wb.sheets), xc.row - 1, xc.column - 1))
+                    elif isinstance(v, _dt.time):
+                        raw = f"{(v.hour * 3600 + v.minute * 60 + v.second) / 86400:.10g}"
+                        miss("times of day (shown as part of a day)")
+                    elif isinstance(v, str):
+                        raw = keep_text(v)
+                    elif isinstance(v, (_dt.datetime, _dt.date)):
                         d = v.date() if isinstance(v, _dt.datetime) else v
                         raw = d.strftime("%d/%m/%Y")
                     elif isinstance(v, bool):
@@ -403,12 +435,14 @@ class Workbook:
                         if isinstance(rgb, str) and len(rgb) >= 6:
                             st["bg"] = "#" + rgb[-6:].lower()
                     nf = xc.number_format or ""
-                    if "%" in nf:
-                        st["fmt"] = "percent"
-                    elif "£" in nf or "$" in nf or "€" in nf:
-                        st["fmt"] = "currency"
-                    elif isinstance(v, (_dt.datetime, _dt.date)):
+                    st.update(number_look(0, "" if nf == "General" else nf))
+                    if isinstance(v, (_dt.datetime, _dt.date)):
                         st["fmt"] = "date"
+                    al = {"center": "center", "centerContinuous": "center", "right": "right", "left": "left"}.get(xc.alignment.horizontal if xc.alignment else None)
+                    if al:
+                        st["align"] = al
+                    if xc.font is not None and xc.font.sz and abs(xc.font.sz - 11) > 1.1:
+                        st["size"] = xc.font.sz
                     s.cells[(xc.row - 1, xc.column - 1)] = Cell(raw, st)
             fp = ws.freeze_panes
             if fp:
@@ -416,6 +450,28 @@ class Workbook:
             wb.sheets.append(s)
         if not wb.sheets:
             wb.sheets.append(Sheet("Sheet1"))
+        if plan:                                        # check our answers against the ones kept in the file
+            y = load_workbook(path, data_only=True, read_only=False)
+            old, checks = {ws.title: ws for ws in y.worksheets}, []
+            for si, r, c in plan:
+                v = old[wb.sheets[si].name].cell(row=r + 1, column=c + 1).value
+                if v is None:
+                    continue
+                if isinstance(v, (_dt.datetime, _dt.date)):
+                    q = v if isinstance(v, _dt.datetime) else _dt.datetime(v.year, v.month, v.day)
+                    v = (q - _dt.datetime(1899, 12, 30)).total_seconds() / 86400
+                elif isinstance(v, _dt.time):
+                    v = (v.hour * 3600 + v.minute * 60 + v.second) / 86400
+                elif isinstance(v, bool):
+                    v = "TRUE" if v else "FALSE"
+                if isinstance(v, (int, float)):
+                    v = float(v)
+                    raw = F.fmt_general(v)
+                else:
+                    raw = v if v in ("TRUE", "FALSE") or v.startswith("#") else keep_text(v)
+                checks.append((si, r, c, raw, v, wb.sheets[si].cells[(r, c)].raw))
+            settle(wb, checks, miss)
+        wb.lost = lost
         return wb
 
 
@@ -432,7 +488,7 @@ def format_value(v: Any, style: dict) -> str:
         return f"{v:,.{d}f}"
     if fmt == "currency":
         sign = "-" if v < 0 else ""
-        return f"{sign}£{abs(v):,.{d}f}"
+        return f"{sign}{style.get('sym', '£')}{abs(v):,.{d}f}"
     if fmt == "percent":
         return f"{v * 100:.{d}f}%"
     if fmt == "date":

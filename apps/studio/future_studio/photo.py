@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Photo: the Future Studio photo and picture editor."""
 from __future__ import annotations
 
@@ -19,6 +20,8 @@ from . import filters as F
 from . import smart as SM
 from .doc import (BLEND_MODES, FMT, Photo, PhotoError, blank, combine, ellipse_path, invert_mask, poly_path,
                   rect_path)
+from .choice import Choice
+from future_lang import tr
 
 STROKE_TOOLS = ("brush", "eraser", "clone", "quick", "heal", "healbrush")
 
@@ -306,7 +309,7 @@ class Canvas(QWidget):
         if tool in ("quick", "heal"):
             if tool == "heal" and self.doc.layer.adjust:
                 self.drag = None
-                w.statusBar().showMessage("Pick a picture layer to heal; this is an adjustment layer.", 4000)
+                w.statusBar().showMessage(tr("Pick a picture layer to heal; this is an adjustment layer."), 4000)
                 return
             self.drag.update(buffer=blank(self.doc.width, self.doc.height), size=w.size_spin.value(),
                              hardness=0.9, opacity=0.45,
@@ -320,22 +323,22 @@ class Canvas(QWidget):
                 self.clone_src = pt
                 self.clone_off = None
                 self.drag = None
-                w.statusBar().showMessage("Clone source set. Now paint where you want the copy.", 4000)
+                w.statusBar().showMessage(tr("Clone source set. Now paint where you want the copy."), 4000)
                 self.update()
                 return
             if tool in ("clone", "healbrush") and self.clone_src is None:
                 self.drag = None
-                w.statusBar().showMessage("Alt+click to choose where to copy from first", 4000)
+                w.statusBar().showMessage(tr("Alt+click to choose where to copy from first"), 4000)
                 return
             on_mask = w.painting_mask() and tool in ("brush", "eraser")
             if self.doc.layer.adjust and not on_mask:
                 self.drag = None
-                w.statusBar().showMessage("Adjustment layers have no pixels: paint on their mask with the brush "
-                                          "(black hides the adjustment, white shows it).", 6000)
+                w.statusBar().showMessage(tr("Adjustment layers have no pixels: paint on their mask with the brush "
+                                          "(black hides the adjustment, white shows it)."), 6000)
                 return
             if not self.doc.layer.visible:
                 self.drag = None
-                w.statusBar().showMessage("This layer is hidden. Show it to paint on it.", 4000)
+                w.statusBar().showMessage(tr("This layer is hidden. Show it to paint on it."), 4000)
                 return
             w.snapshot(("Mask " if on_mask else "") + {"brush": "Brush", "eraser": "Eraser", "clone": "Clone Stamp",
                                                      "healbrush": "Healing Brush"}[tool])
@@ -381,7 +384,7 @@ class Canvas(QWidget):
         if not d:
             self.update()
             if self.doc.rect().contains(pt):
-                self.win.pos_lab.setText(f"{int(pt.x())}, {int(pt.y())} px")
+                self.win.pos_lab.setText(tr("{int_pt_x}, {int_pt_y} px", int_pt_x=int(pt.x()), int_pt_y=int(pt.y())))
             return
         d["now"] = pt
         t = d["tool"]
@@ -444,7 +447,7 @@ class Canvas(QWidget):
         elif t == "crop":
             if r.width() > 2 and r.height() > 2:
                 self.crop_rect = r.intersected(self.doc.rect())
-                w.statusBar().showMessage("Press Enter to crop, or Esc to cancel. Drag inside the box to move it.")
+                w.statusBar().showMessage(tr("Press Enter to crop, or Esc to cancel. Drag inside the box to move it."))
         elif t == "gradient":
             w.gradient(d["start"], d["now"])
         elif t == "shape":
@@ -521,9 +524,9 @@ class AdjustDialog(QDialog):
             val = QLabel(str(default))
             val.setMinimumWidth(36)
             s.valueChanged.connect(lambda v, lab=val: (lab.setText(str(v)), self._timer.start()))
-            f.addRow(label, _row(s, val))
+            f.addRow(tr(label), _row(s, val))
             self.sliders[key] = s
-        self.prev = QCheckBox("Preview")
+        self.prev = QCheckBox(tr("Preview"))
         self.prev.setChecked(True)
         self.prev.toggled.connect(lambda _: self.update_preview())
         f.addRow(self.prev)
@@ -591,9 +594,9 @@ class NewDialog(QDialog):
 
     def __init__(self, parent) -> None:
         super().__init__(parent)
-        self.setWindowTitle("New Picture")
+        self.setWindowTitle(tr("New Picture"))
         f = QFormLayout(self)
-        self.preset = QComboBox()
+        self.preset = Choice()
         self.preset.addItems(list(self.PRESETS))
         self.w, self.h = QSpinBox(), QSpinBox()
         for s in (self.w, self.h):
@@ -603,12 +606,12 @@ class NewDialog(QDialog):
                                                           self.h.setValue(self.PRESETS[t][1])))
         self.w.setValue(1920)
         self.h.setValue(1080)
-        self.bg = QComboBox()
+        self.bg = Choice()
         self.bg.addItems(["White", "Transparent", "Black", "Background colour"])
-        f.addRow("Preset:", self.preset)
-        f.addRow("Width:", self.w)
-        f.addRow("Height:", self.h)
-        f.addRow("Background:", self.bg)
+        f.addRow(tr("Preset:"), self.preset)
+        f.addRow(tr("Width:"), self.w)
+        f.addRow(tr("Height:"), self.h)
+        f.addRow(tr("Background:"), self.bg)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
@@ -683,7 +686,7 @@ class PhotoWindow(QMainWindow):
         self.tol_spin = QSpinBox()
         self.tol_spin.setRange(0, 255)
         self.tol_spin.setValue(32)
-        self.sample_all = QCheckBox("Sample all layers")
+        self.sample_all = QCheckBox(tr("Sample all layers"))
         self.font_box = QFontComboBox()
         self.font_size = QSpinBox()
         self.font_size.setRange(4, 1000)
@@ -694,7 +697,7 @@ class PhotoWindow(QMainWindow):
                                 ("opac", "Opacity", self.opac_spin), ("tol", "Tolerance", self.tol_spin),
                                 ("sample", None, self.sample_all), ("font", "Font", self.font_box),
                                 ("fsize", "Size", self.font_size)):
-            box = _row(*( [QLabel(label + ":")] if label else []), wdg)
+            box = _row(*( [QLabel(tr(label) + ":")] if label else []), wdg)
             box.layout().setContentsMargins(8, 0, 8, 0)
             self.opt_widgets[key] = tb.addWidget(box)
         self.size_spin.valueChanged.connect(lambda _: self.canvas.update())
@@ -708,9 +711,9 @@ class PhotoWindow(QMainWindow):
         self.tool_group = QActionGroup(self)
         self.tool_actions = {}
         for key, label, sc, tip in TOOLS:
-            a = QAction(label, self)
+            a = QAction(tr(label), self)
             a.setCheckable(True)
-            a.setToolTip(tip)
+            a.setToolTip(tr(tip))
             a.setShortcut(QKeySequence(sc))
             a.triggered.connect(lambda _=False, k=key: self.set_tool(k))
             self.tool_group.addAction(a)
@@ -725,25 +728,25 @@ class PhotoWindow(QMainWindow):
             tb.addWidget(b)
         b = QToolButton()
         b.setText("⇄")
-        b.setToolTip("Swap colours (X)")
+        b.setToolTip(tr("Swap colours (X)"))
         b.clicked.connect(self.swap_colours)
         tb.addWidget(b)
         self._paint_swatches()
 
     def _paint_swatches(self) -> None:
         self.fg_btn.setStyleSheet(f"background:{self.fg.name()}; border:2px solid #ddd;")
-        self.fg_btn.setToolTip(f"Foreground colour {self.fg.name()} (click to change)")
+        self.fg_btn.setToolTip(tr("Foreground colour {fg_name} (click to change)", fg_name=self.fg.name()))
         self.bg_btn.setStyleSheet(f"background:{self.bg.name()}; border:2px solid #777;")
-        self.bg_btn.setToolTip(f"Background colour {self.bg.name()} (click to change)")
+        self.bg_btn.setToolTip(tr("Background colour {bg_name} (click to change)", bg_name=self.bg.name()))
 
     def _layers_dock(self) -> None:
-        dock = QDockWidget("Layers", self)
+        dock = QDockWidget(tr("Layers"), self)
         dock.setObjectName("layersdock")
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(4, 4, 4, 4)
         top = QHBoxLayout()
-        self.blend_box = QComboBox()
+        self.blend_box = Choice()
         self.blend_box.addItems(list(BLEND_MODES))
         self.blend_box.activated.connect(lambda _i: self.set_layer_prop(blend=self.blend_box.currentText()))
         self.layer_opac = QSpinBox()
@@ -751,7 +754,7 @@ class PhotoWindow(QMainWindow):
         self.layer_opac.setSuffix(" %")
         self.layer_opac.editingFinished.connect(lambda: self.set_layer_prop(opacity=self.layer_opac.value() / 100))
         top.addWidget(self.blend_box, 1)
-        top.addWidget(QLabel("Opacity"))
+        top.addWidget(QLabel(tr("Opacity")))
         top.addWidget(self.layer_opac)
         v.addLayout(top)
         self.layer_list = QListWidget()
@@ -768,13 +771,13 @@ class PhotoWindow(QMainWindow):
                                                                                     "if there is one)", self.add_mask_auto),
                               ("🗑", "Delete layer", self.delete_layer)):
             b = QToolButton()
-            b.setText(text)
-            b.setToolTip(tip)
+            b.setText(tr(text))
+            b.setToolTip(tr(tip))
             b.clicked.connect(fn)
             btns.addWidget(b)
         adj_btn = QToolButton()
         adj_btn.setText("◐")
-        adj_btn.setToolTip("New adjustment layer: changes the layers below without touching their pixels")
+        adj_btn.setToolTip(tr("New adjustment layer: changes the layers below without touching their pixels"))
         adj_btn.setPopupMode(QToolButton.InstantPopup)
         adj_btn.setMenu(self._adjust_layer_menu())
         btns.insertWidget(5, adj_btn)
@@ -783,7 +786,7 @@ class PhotoWindow(QMainWindow):
         self.addDockWidget(Qt.RightDockWidgetArea, dock)
 
     def _history_dock(self) -> None:
-        dock = QDockWidget("History", self)
+        dock = QDockWidget(tr("History"), self)
         dock.setObjectName("historydock")
         self.history_list = QListWidget()
         self.history_list.itemClicked.connect(self._history_clicked)
@@ -795,11 +798,11 @@ class PhotoWindow(QMainWindow):
         mb = self.menuBar()
 
         def add(menu, text, fn, key=None):
-            a = menu.addAction(text, fn)
+            a = menu.addAction(tr(text), fn)
             if key:
                 a.setShortcut(QKeySequence(key))
             return a
-        m = mb.addMenu("&File")
+        m = mb.addMenu(tr("&File"))
         add(m, "New…", self.new, QKeySequence.New)
         add(m, "Open…", self.open, QKeySequence.Open)
         add(m, "Place picture as layer…", self.place)
@@ -809,7 +812,7 @@ class PhotoWindow(QMainWindow):
         add(m, "Export As…", self.export, "Ctrl+Alt+Shift+W")
         m.addSeparator()
         add(m, "Close", self.close, QKeySequence.Close)
-        m = mb.addMenu("&Edit")
+        m = mb.addMenu(tr("&Edit"))
         add(m, "Undo", self.undo, QKeySequence.Undo)
         add(m, "Redo", self.redo, "Ctrl+Shift+Z")
         add(m, "Redo", self.redo, "Ctrl+Y").setVisible(False)
@@ -824,8 +827,8 @@ class PhotoWindow(QMainWindow):
         add(m, "Fill with Background Colour", lambda: self.fill_selection(self.bg), "Ctrl+Backspace")
         add(m, "Stroke Selection…", self.stroke_selection)
         add(m, "Content-Aware Fill", self.content_aware_fill, "Shift+F5")
-        m = mb.addMenu("&Image")
-        adj = m.addMenu("Adjustments")
+        m = mb.addMenu(tr("&Image"))
+        adj = m.addMenu(tr("Adjustments"))
         for name in F.ADJUSTMENTS:
             add(adj, name, lambda n=name: self.run_adjust(n, F.ADJUSTMENTS))
         adj.actions()[0].setShortcut(QKeySequence("Ctrl+M"))
@@ -836,13 +839,13 @@ class PhotoWindow(QMainWindow):
         add(m, "Image Size…", self.image_size, "Ctrl+Alt+I")
         add(m, "Canvas Size…", self.canvas_size_dialog, "Ctrl+Alt+C")
         add(m, "Crop to Selection", self.crop_to_selection)
-        rot = m.addMenu("Rotate and Flip")
+        rot = m.addMenu(tr("Rotate and Flip"))
         add(rot, "Rotate 90° Clockwise", lambda: self.transform("Rotate", lambda: self.doc.rotate(90)))
         add(rot, "Rotate 90° Anticlockwise", lambda: self.transform("Rotate", lambda: self.doc.rotate(-90)))
         add(rot, "Rotate 180°", lambda: self.transform("Rotate", lambda: self.doc.rotate(180)))
         add(rot, "Flip Horizontal", lambda: self.transform("Flip", lambda: self.doc.flip(True)))
         add(rot, "Flip Vertical", lambda: self.transform("Flip", lambda: self.doc.flip(False)))
-        m = mb.addMenu("&Layer")
+        m = mb.addMenu(tr("&Layer"))
         add(m, "New Layer", self.new_layer, "Ctrl+Shift+N")
         add(m, "Duplicate Layer", self.duplicate_layer, "Ctrl+J")
         add(m, "Delete Layer", self.delete_layer)
@@ -852,7 +855,7 @@ class PhotoWindow(QMainWindow):
         add(m, "Flatten Image", self.flatten)
         m.addSeparator()
         m.addMenu(self._adjust_layer_menu("New Adjustment Layer"))
-        mk = m.addMenu("Layer Mask")
+        mk = m.addMenu(tr("Layer Mask"))
         add(mk, "Reveal All", lambda: self.add_mask("reveal"))
         add(mk, "Hide All", lambda: self.add_mask("hide"))
         add(mk, "From Selection", lambda: self.add_mask("selection"))
@@ -867,7 +870,7 @@ class PhotoWindow(QMainWindow):
         m.addSeparator()
         add(m, "Flip Layer Horizontally", lambda: self.layer_op("Flip Layer", lambda im: im.flipped(Qt.Horizontal)))
         add(m, "Flip Layer Vertically", lambda: self.layer_op("Flip Layer", lambda im: im.flipped(Qt.Vertical)))
-        m = mb.addMenu("&Select")
+        m = mb.addMenu(tr("&Select"))
         add(m, "All", self.select_all, QKeySequence.SelectAll)
         add(m, "Deselect", self.deselect, "Ctrl+D")
         add(m, "Inverse", self.invert_selection, "Ctrl+Shift+I")
@@ -877,10 +880,10 @@ class PhotoWindow(QMainWindow):
         add(m, "Smooth Edges…", self.smooth_selection)
         add(m, "Grow…", lambda: self.modify_selection(True))
         add(m, "Shrink…", lambda: self.modify_selection(False))
-        m = mb.addMenu("Fil&ter")
+        m = mb.addMenu(tr("Fil&ter"))
         for name in F.FILTERS:
             add(m, name, lambda n=name: self.run_adjust(n, F.FILTERS))
-        m = mb.addMenu("&View")
+        m = mb.addMenu(tr("&View"))
         add(m, "Zoom In", lambda: self.canvas.set_zoom(self.canvas.zoom * 1.25), QKeySequence.ZoomIn)
         add(m, "Zoom Out", lambda: self.canvas.set_zoom(self.canvas.zoom / 1.25), QKeySequence.ZoomOut)
         add(m, "Fit on Screen", self.canvas.fit, "Ctrl+0")
@@ -917,7 +920,7 @@ class PhotoWindow(QMainWindow):
         self.setWindowTitle(f"{name}{'*' if self.modified else ''} @ {round(self.canvas.zoom * 100)}% - {APP}")
 
     def update_status(self) -> None:
-        self.size_lab.setText(f"{self.doc.width} × {self.doc.height} px")
+        self.size_lab.setText(tr("{doc_width} × {doc_height} px", doc_width=self.doc.width, doc_height=self.doc.height))
         self.zoom_lab.setText(f"{round(self.canvas.zoom * 100)} %")
         self._title()
 
@@ -925,7 +928,7 @@ class PhotoWindow(QMainWindow):
         self.tool = key
         self.tool_actions[key].setChecked(True)
         label = next(t[3] for t in TOOLS if t[0] == key).split(" (")[0]
-        self.tool_lab.setText(f"  {label}")
+        self.tool_lab.setText(f"  {tr(label)}")
         show = {"size": key in STROKE_TOOLS, "hard": key in ("brush", "eraser", "clone", "healbrush"),
                 "opac": key in ("brush", "eraser", "clone", "fill", "gradient"), "tol": key in ("fill", "wand"),
                 "sample": key in ("clone", "healbrush"), "font": key == "text", "fsize": key == "text"}
@@ -1135,7 +1138,7 @@ class PhotoWindow(QMainWindow):
         self.changed()
 
     def rename_layer(self) -> None:
-        name, ok = QInputDialog.getText(self, "Rename Layer", "Name:", text=self.doc.layer.name)
+        name, ok = QInputDialog.getText(self, tr("Rename Layer"), tr("Name:"), text=self.doc.layer.name)
         if ok and name.strip():
             self.snapshot("Rename Layer")
             self.doc.layer.name = name.strip()
@@ -1187,7 +1190,7 @@ class PhotoWindow(QMainWindow):
     def modify_selection(self, grow: bool) -> None:
         if self.doc.selection is None:
             return
-        n, ok = QInputDialog.getInt(self, "Grow Selection" if grow else "Shrink Selection", "By (px):", 5, 1, 500)
+        n, ok = QInputDialog.getInt(self, tr("Grow Selection") if grow else tr("Shrink Selection"), tr("By (px):"), 5, 1, 500)
         if not ok:
             return
         from PySide6.QtGui import QPainterPathStroker
@@ -1224,10 +1227,10 @@ class PhotoWindow(QMainWindow):
         finally:
             QApplication.restoreOverrideCursor()
         if not m.any():
-            self.statusBar().showMessage("No clear subject found. Try the Quick selection tool.", 5000)
+            self.statusBar().showMessage(tr("No clear subject found. Try the Quick selection tool."), 5000)
             return
         self._set_selection_mask(m)
-        self.statusBar().showMessage("Subject selected. Refine it with the Quick selection tool (Alt takes away).",
+        self.statusBar().showMessage(tr("Subject selected. Refine it with the Quick selection tool (Alt takes away)."),
                                      6000)
 
     def quick_select_stroke(self, buf: QImage, subtract: bool) -> None:
@@ -1243,7 +1246,7 @@ class PhotoWindow(QMainWindow):
         cur = self._sel_array()
         if cur is None:
             return
-        n, ok = QInputDialog.getInt(self, "Smooth Edges", "Smoothness (px):", 4, 1, 100)
+        n, ok = QInputDialog.getInt(self, tr("Smooth Edges"), tr("Smoothness (px):"), 4, 1, 100)
         if ok:
             self._set_selection_mask(SM.smooth_mask(cur, n))
 
@@ -1283,8 +1286,8 @@ class PhotoWindow(QMainWindow):
     def content_aware_fill(self) -> None:
         sel = self._sel_array()
         if sel is None or not sel.any():
-            QMessageBox.information(self, APP, "Select what to remove first (for example with the Lasso), then use "
-                                               "Content-Aware Fill.")
+            QMessageBox.information(self, APP, tr("Select what to remove first (for example with the Lasso), then use "
+                                               "Content-Aware Fill."))
             return
         if self.doc.layer.adjust:
             return
@@ -1329,8 +1332,8 @@ class PhotoWindow(QMainWindow):
             self.mask_act.setChecked(self.mask_edit)
         self.refresh_layers()
         if self.mask_edit:
-            self.statusBar().showMessage("Painting on the mask: black hides, white shows, grey half-shows. "
-                                         "Press Ctrl+\\ to paint on the picture again.", 8000)
+            self.statusBar().showMessage(tr("Painting on the mask: black hides, white shows, grey half-shows. "
+                                         "Press Ctrl+\\ to paint on the picture again."), 8000)
 
     def toggle_mask_edit(self) -> None:
         if self.doc.layer.mask is None:
@@ -1391,7 +1394,7 @@ class PhotoWindow(QMainWindow):
         finally:
             QApplication.restoreOverrideCursor()
         if not m.any():
-            self.statusBar().showMessage("No clear subject found.", 5000)
+            self.statusBar().showMessage(tr("No clear subject found."), 5000)
             return
         self.snapshot("Remove Background")
         a = np.ascontiguousarray(SM.smooth_mask(m, 2).astype(np.uint8) * 255)
@@ -1399,14 +1402,14 @@ class PhotoWindow(QMainWindow):
         self.doc.layer.mask_on = True
         self.changed()
         self.set_mask_edit(True)
-        self.statusBar().showMessage("Background hidden with a mask: paint white to bring parts back, black to "
-                                     "hide more. Layer > Layer Mask > Apply Mask makes it permanent.", 9000)
+        self.statusBar().showMessage(tr("Background hidden with a mask: paint white to bring parts back, black to "
+                                     "hide more. Layer > Layer Mask > Apply Mask makes it permanent."), 9000)
 
     def _adjust_layer_menu(self, title: str = ""):
         from PySide6.QtWidgets import QMenu
-        menu = QMenu(title, self)
+        menu = QMenu(tr(title), self)
         for name in F.ADJUSTMENTS:
-            menu.addAction(name, lambda n=name: self.new_adjustment_layer(n))
+            menu.addAction(tr(name), lambda n=name: self.new_adjustment_layer(n))
         return menu
 
     def new_adjustment_layer(self, name: str, values: dict | None = None) -> bool:
@@ -1493,7 +1496,7 @@ class PhotoWindow(QMainWindow):
     def stroke_selection(self) -> None:
         if self.doc.selection is None:
             return
-        n, ok = QInputDialog.getInt(self, "Stroke", "Width (px):", 4, 1, 500)
+        n, ok = QInputDialog.getInt(self, tr("Stroke"), tr("Width (px):"), 4, 1, 500)
         if not ok:
             return
         self.snapshot("Stroke")
@@ -1553,10 +1556,10 @@ class PhotoWindow(QMainWindow):
 
     def add_text(self, pt: QPointF) -> None:
         d = QDialog(self)
-        d.setWindowTitle("Add Text")
+        d.setWindowTitle(tr("Add Text"))
         v = QVBoxLayout(d)
         ed = QPlainTextEdit()
-        ed.setPlaceholderText("Type your text")
+        ed.setPlaceholderText(tr("Type your text"))
         v.addWidget(ed)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(d.accept)
@@ -1584,7 +1587,7 @@ class PhotoWindow(QMainWindow):
     def run_adjust(self, name: str, table: dict, values: dict | None = None) -> bool:
         fn, params = table[name]
         if not self.doc.layer.visible:
-            self.statusBar().showMessage("Show the layer first", 3000)
+            self.statusBar().showMessage(tr("Show the layer first"), 3000)
             return False
         if params and values is None:
             dlg = AdjustDialog(self, name, fn, params)
@@ -1622,22 +1625,22 @@ class PhotoWindow(QMainWindow):
 
     def image_size(self) -> None:
         d = QDialog(self)
-        d.setWindowTitle("Image Size")
+        d.setWindowTitle(tr("Image Size"))
         f = QFormLayout(d)
         w, h = QSpinBox(), QSpinBox()
         for s, v in ((w, self.doc.width), (h, self.doc.height)):
             s.setRange(1, 20000)
             s.setValue(v)
             s.setSuffix(" px")
-        keep = QCheckBox("Keep proportions")
+        keep = QCheckBox(tr("Keep proportions"))
         keep.setChecked(True)
         ratio = self.doc.height / self.doc.width
         w.valueChanged.connect(lambda v: keep.isChecked() and (h.blockSignals(True), h.setValue(round(v * ratio)),
                                                                h.blockSignals(False)))
         h.valueChanged.connect(lambda v: keep.isChecked() and (w.blockSignals(True), w.setValue(round(v / ratio)),
                                                                w.blockSignals(False)))
-        f.addRow("Width:", w)
-        f.addRow("Height:", h)
+        f.addRow(tr("Width:"), w)
+        f.addRow(tr("Height:"), h)
         f.addRow(keep)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(d.accept)
@@ -1647,10 +1650,10 @@ class PhotoWindow(QMainWindow):
             self.transform("Image Size", lambda: self.doc.resize(w.value(), h.value()))
 
     def canvas_size_dialog(self) -> None:
-        w, ok = QInputDialog.getInt(self, "Canvas Size", "Width (px):", self.doc.width, 1, 20000)
+        w, ok = QInputDialog.getInt(self, tr("Canvas Size"), tr("Width (px):"), self.doc.width, 1, 20000)
         if not ok:
             return
-        h, ok = QInputDialog.getInt(self, "Canvas Size", "Height (px):", self.doc.height, 1, 20000)
+        h, ok = QInputDialog.getInt(self, tr("Canvas Size"), tr("Height (px):"), self.doc.height, 1, 20000)
         if ok:
             self.transform("Canvas Size", lambda: self.doc.canvas_size(w, h))
 
@@ -1669,7 +1672,7 @@ class PhotoWindow(QMainWindow):
         _windows.append(w)
 
     def open(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Open", str(Path.home() / "Pictures"), OPEN_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open"), str(Path.home() / "Pictures"), OPEN_FILTER)
         if not path:
             return
         if self.path is None and not self.modified and not self.undo_stack:
@@ -1685,7 +1688,7 @@ class PhotoWindow(QMainWindow):
         try:
             self.doc = Photo.load(p)
         except (PhotoError, OSError, ValueError, KeyError) as exc:
-            QMessageBox.warning(self, APP, f"Could not open {p.name}:\n{exc}")
+            QMessageBox.warning(self, APP, tr("Could not open {name}:\n{exc}", name=p.name, exc=exc))
             return False
         self.path = p if p.suffix.lower() in (".myphoto", ".ora") else None
         self.untitled = p.stem
@@ -1699,7 +1702,7 @@ class PhotoWindow(QMainWindow):
         return True
 
     def place(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Place picture", str(Path.home() / "Pictures"), OPEN_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, tr("Place picture"), str(Path.home() / "Pictures"), OPEN_FILTER)
         if path:
             self.place_file(Path(path))
 
@@ -1707,7 +1710,7 @@ class PhotoWindow(QMainWindow):
         try:
             other = Photo.load(p)
         except (PhotoError, OSError, ValueError) as exc:
-            QMessageBox.warning(self, APP, f"Could not open {p.name}:\n{exc}")
+            QMessageBox.warning(self, APP, tr("Could not open {name}:\n{exc}", name=p.name, exc=exc))
             return
         img = other.composite()
         s = min(1.0, self.doc.width / img.width(), self.doc.height / img.height())
@@ -1729,7 +1732,7 @@ class PhotoWindow(QMainWindow):
 
     def save_as(self) -> bool:
         start = str(self.path or Path.home() / "Pictures" / (self.untitled + ".myphoto"))
-        path, flt = QFileDialog.getSaveFileName(self, "Save As", start, SAVE_FILTER)
+        path, flt = QFileDialog.getSaveFileName(self, tr("Save As"), start, SAVE_FILTER)
         if not path:
             return False
         p = Path(path)
@@ -1741,25 +1744,25 @@ class PhotoWindow(QMainWindow):
         try:
             self.doc.save(p)
         except (OSError, PhotoError) as exc:
-            QMessageBox.warning(self, APP, f"Could not save {p.name}:\n{exc}")
+            QMessageBox.warning(self, APP, tr("Could not save {name}:\n{exc}", name=p.name, exc=exc))
             return False
         self.path = p
         self.modified = False
-        self.statusBar().showMessage(f"Saved {p}", 4000)
+        self.statusBar().showMessage(tr("Saved {x}", x=p), 4000)
         self._title()
         return True
 
     def export(self, path: str | None = None, quality: int | None = None) -> bool:
         if not path:
             start = str(getattr(self, "export_path", None) or Path.home() / "Pictures" / (self.untitled + ".png"))
-            path, flt = QFileDialog.getSaveFileName(self, "Export As", start, EXPORT_FILTER)
+            path, flt = QFileDialog.getSaveFileName(self, tr("Export As"), start, EXPORT_FILTER)
             if not path:
                 return False
             if not Path(path).suffix:
                 path += "." + flt.split("*.")[1].rstrip(")")
         p = Path(path)
         if quality is None and p.suffix.lower() in (".jpg", ".jpeg", ".webp"):
-            quality, ok = QInputDialog.getInt(self, "Export", "Quality (1–100):", 90, 1, 100)
+            quality, ok = QInputDialog.getInt(self, tr("Export"), tr("Quality (1–100):"), 90, 1, 100)
             if not ok:
                 return False
         try:
@@ -1768,12 +1771,12 @@ class PhotoWindow(QMainWindow):
             QMessageBox.warning(self, APP, str(exc))
             return False
         self.export_path = p
-        self.statusBar().showMessage(f"Exported {p}", 4000)
+        self.statusBar().showMessage(tr("Exported {x}", x=p), 4000)
         return True
 
     def closeEvent(self, e) -> None:
         if self.modified:
-            r = QMessageBox.question(self, APP, f"Save changes to {self.path.name if self.path else self.untitled}?",
+            r = QMessageBox.question(self, APP, tr("Save changes to {x}?", x=self.path.name if self.path else self.untitled),
                                      QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
             if r == QMessageBox.Cancel or (r == QMessageBox.Save and not self.save()):
                 e.ignore()

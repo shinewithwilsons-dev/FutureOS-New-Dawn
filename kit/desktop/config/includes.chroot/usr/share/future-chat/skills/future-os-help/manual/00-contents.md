@@ -1,0 +1,24 @@
+# The user manual
+
+- 02-what-futureos-new-dawn-is.md: 1. What FutureOS New Dawn is
+- 03-what-you-need.md: 2. What you need
+- 04-installing-futureos-new-dawn.md: 3. Installing FutureOS New Dawn (Make a USB stick; Start from the USB stick; Install)
+- 05-first-start-the-welcome-wizard.md: 4. First start: the Welcome wizard
+- 06-the-desktop.md: 5. The desktop (Future Glass: the look; Copying and moving files)
+- 07-ultron-your-assistant-1.md: 6. Ultron, your assistant (Talking to Ultron)
+- 07-ultron-your-assistant-2.md: 6. Ultron, your assistant (Ultron Chat: a full window for longer work; The command screen)
+- 07-ultron-your-assistant-3.md: 6. Ultron, your assistant (Ultron Chat: working on code; Ultron Chat: routines; Future Pilot: let Ultron use the screen)
+- 08-future-office.md: 7. Future Office (Future Write: documents; Future Sheets: spreadsheets; Future Slides: presentations; Future Draw: diagrams and flyers; Future Notes: notebooks; Future Calendar; Future Mail; Future Data: databases; Future Calculator)
+- 09-future-studio-1.md: 8. Future Studio
+- 09-future-studio-2.md: 8. Future Studio (Future Music)
+- 10-the-internet-and-email.md: 9. The internet and email
+- 11-your-phone-and-tablet-future-link.md: 10. Your phone and tablet: Future Link
+- 12-windows-programs-and-games.md: 11. Windows programs and games (Windows programs; Games)
+- 13-staying-safe-future-shield.md: 12. Staying safe: Future Shield
+- 14-control-centre.md: 13. Control Centre (Language and keyboard; Apps: view and uninstall programs; Hardware and drivers; Fans and temperature; System tools; Tablet and touch)
+- 15-snapshots-and-backup.md: 14. Snapshots and backup (Snapshots: undo changes to the system; Backup: keep copies of your files)
+- 16-futureos-new-dawn-server.md: 15. FutureOS New Dawn Server
+- 17-keyboard-shortcuts.md: 16. Keyboard shortcuts
+- 18-troubleshooting.md: 17. Troubleshooting
+- 19-file-types.md: 18. File types (Files from other office programs)
+- 20-licences-and-credits.md: 19. Licences and credits

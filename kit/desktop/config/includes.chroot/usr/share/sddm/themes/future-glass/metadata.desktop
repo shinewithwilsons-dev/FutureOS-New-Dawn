@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=Future Glass
+Description=The FutureOS New Dawn login screen
+Author=Toparma Ltd
+License=MIT
+Type=sddm-theme
+Version=0.7.1
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=future-glass
+Theme-API=2.0
+QtVersion=6

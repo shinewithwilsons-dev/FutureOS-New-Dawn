@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Cut tests (offscreen; they make their own media with ffmpeg)."""
 import json
 import os

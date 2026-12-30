@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Motion model: compositions of animated layers, keyframes with easing, frame rendering and export.
 
 .mymotion is a ZIP archive: mimetype, motion.json and media/<key> (pictures used by image layers).
@@ -19,6 +20,7 @@ from pathlib import Path
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath,
                            QPen, QPolygonF)
+from future_lang import tr
 
 MIME = "application/x-future-mymotion"
 PROPS = ["x", "y", "scale", "rotation", "opacity", "reveal", "blur"]
@@ -211,7 +213,7 @@ class Comp:
         data = Path(path).read_bytes()
         img = QImage()
         if not img.loadFromData(data):
-            raise MotionError(f"{Path(path).name} isn't a picture Future Motion can read.")
+            raise MotionError(tr("{path_name} isn't a picture Future Motion can read.", path_name=Path(path).name))
         key = _id() + Path(path).suffix.lower()
         self.media[key] = data
         return key
@@ -438,11 +440,11 @@ class Comp:
         try:
             z = zipfile.ZipFile(path)
         except (zipfile.BadZipFile, OSError) as e:
-            raise MotionError(f"{path.name} isn't a Future Motion file ({e}).") from e
+            raise MotionError(tr("{name} isn't a Future Motion file ({x}).", name=path.name, x=e)) from e
         with z:
             names = set(z.namelist())
             if "mimetype" not in names or z.read("mimetype").decode(errors="replace").strip() != MIME:
-                raise MotionError(f"{path.name} isn't a Future Motion file.")
+                raise MotionError(tr("{name} isn't a Future Motion file.", name=path.name))
             c = cls.from_json(json.loads(z.read("motion.json")))
             for n in names:
                 if n.startswith("media/") and "/" not in n[6:] and ".." not in n:
@@ -523,7 +525,7 @@ def apply_preset(c: Comp, L: MLayer, name: str, t: float, dur: float = 0.8) -> N
         _put(P["scale"], [[t - dur, sc, "Ease in"], [t, 0, "Linear"]])
         _put(P["opacity"], [[t - dur * 0.3, op, "Linear"], [t, 0, "Linear"]])
     else:
-        raise MotionError(f"Unknown animation {name}")
+        raise MotionError(tr("Unknown animation {name}", name=name))
 
 
 PRESETS_IN = ["Fade in", "Slide in from left", "Slide in from right", "Rise up", "Drop in", "Pop in", "Spin in",
@@ -542,7 +544,7 @@ def template(kind: str) -> Comp:
         bar = c.add("rect", w=900, h=10, fill="#f26b3a", fill2="#ffb74d")
         bar.props["y"].value = c.h / 2 + 90
         apply_preset(c, bar, "Wipe in", 0.4, 0.7)
-        t = c.add("text", text="Future OS", size=150)
+        t = c.add("text", text="FutureOS New Dawn", size=150)
         t.props["y"].value = c.h / 2 - 20
         apply_preset(c, t, "Rise up", 0.0, 0.9)
         s = c.add("text", text="Better. Faster. Yours.", size=54, bold=False, colour="#cfd8dc")
@@ -559,7 +561,7 @@ def template(kind: str) -> Comp:
         name = c.add("text", text="Sam Taylor", size=64, align="left")
         name.props["x"].value, name.props["y"].value = 160 + 170, c.h - 240
         apply_preset(c, name, "Slide in from left", 0.3, 0.7)
-        role = c.add("text", text="Designer, Future OS", size=36, bold=False, colour="#ffe0d2", align="left")
+        role = c.add("text", text="Designer, FutureOS New Dawn", size=36, bold=False, colour="#ffe0d2", align="left")
         role.props["x"].value, role.props["y"].value = 160 + 170, c.h - 175
         apply_preset(c, role, "Fade in", 0.7, 0.6)
         for L in (box, name, role):
@@ -598,7 +600,7 @@ def template(kind: str) -> Comp:
         s.props["x"].value, s.props["y"].value = 540, 620
         apply_preset(c, s, "Rise up", 1.4, 0.7)
     else:
-        raise MotionError(f"Unknown template {kind}")
+        raise MotionError(tr("Unknown template {kind}", kind=kind))
     return c
 
 
@@ -621,7 +623,7 @@ def export(c: Comp, path: str | Path, progress=None, start: float = 0.0, end: fl
                 raise MotionError("Export cancelled.")
         return path
     if suffix not in EXPORTS:
-        raise MotionError(f"Can't export {suffix}; use " + ", ".join(list(EXPORTS) + [".png"]) + ".")
+        raise MotionError(tr("Can't export {suffix}; use ", suffix=suffix) + ", ".join(list(EXPORTS) + [".png"]) + ".")
     exe = shutil.which("ffmpeg")
     if not exe:
         raise MotionError("ffmpeg is missing, so videos can't be made.")
@@ -654,11 +656,11 @@ def export(c: Comp, path: str | Path, progress=None, start: float = 0.0, end: fl
         proc.stdin.close()
         err = proc.stderr.read().decode(errors="replace")
         if proc.wait() != 0:
-            raise MotionError(f"Couldn't make the video: {err.strip().splitlines()[-1] if err.strip() else 'ffmpeg failed'}")
+            raise MotionError(tr("Couldn't make the video: {x}", x=err.strip().splitlines()[-1] if err.strip() else 'ffmpeg failed'))
     except BrokenPipeError:
         err = proc.stderr.read().decode(errors="replace")
         proc.wait()
-        raise MotionError(f"Couldn't make the video: {err.strip()[-300:]}")
+        raise MotionError(tr("Couldn't make the video: {err_strip_300}", err_strip_300=err.strip()[-300:]))
     finally:
         if proc.poll() is None:
             proc.kill()

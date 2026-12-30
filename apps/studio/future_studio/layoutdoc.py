@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Layout documents: pages, master pages, frames, threaded stories and paragraph styles.
 
 Units are PostScript points (1/72 inch). A .mylayout file is a ZIP: mimetype, layout.json,
@@ -17,6 +18,7 @@ from pathlib import Path
 from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import (QColor, QFont, QImage, QPageLayout, QPageSize, QPainter, QPainterPath, QPdfWriter,
                            QPen, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument, QTextOption)
+from future_lang import tr
 
 MIME = "application/x-future-mylayout"
 MM = 72 / 25.4
@@ -218,7 +220,7 @@ class Layout:
     def link(self, first: Item, second: Item) -> None:
         """Make `second` continue the story of `first` (its own text, if any, is added to the end)."""
         if first.kind != "text" or second.kind != "text" or first is second:
-            raise LayoutError("Link two different text frames.")
+            raise LayoutError(tr("Link two different text frames."))
         sid = first.story
         old = second.story
         if old == sid:
@@ -252,7 +254,7 @@ class Layout:
 
     def remove_page(self, idx: int) -> None:
         if len(self.pages) <= 1:
-            raise LayoutError("A document needs at least one page.")
+            raise LayoutError(tr("A document needs at least one page."))
         self.pages.pop(idx)
 
     def is_left(self, idx: int) -> bool:
@@ -281,7 +283,7 @@ class Layout:
         p = Path(path)
         data = p.read_bytes()
         if QImage.fromData(data).isNull():
-            raise LayoutError(f"{p.name} isn't a picture Future Layout can read.")
+            raise LayoutError(tr("{name} isn't a picture Future Layout can read.", name=p.name))
         base = re.sub(r"[^\w.-]", "_", p.stem)[:40] or "image"
         name = f"{base}{p.suffix.lower()}"
         n = 1
@@ -337,7 +339,7 @@ class Layout:
         try:
             with zipfile.ZipFile(path) as z:
                 if z.read("mimetype").decode().strip() != MIME:
-                    raise LayoutError("This isn't a Future Layout file.")
+                    raise LayoutError(tr("This isn't a Future Layout file."))
                 d = json.loads(z.read("layout.json"))
                 lay = cls.from_json(d)
                 for s in lay.stories.values():
@@ -346,7 +348,7 @@ class Layout:
                     if n.startswith("media/") and len(n) > 6:
                         lay.media[n[6:]] = z.read(n)
         except (KeyError, zipfile.BadZipFile, ValueError, OSError) as e:
-            raise LayoutError(f"Could not open the file ({e}).") from e
+            raise LayoutError(tr("Could not open the file ({x}).", x=e)) from e
         return lay
 
     @classmethod
@@ -620,13 +622,13 @@ class Renderer:
         size = QSizeF(lay.width + 2 * off, lay.height + 2 * off)
         w = QPdfWriter(str(path))
         w.setResolution(72)
-        w.setCreator("Future Layout (Future OS)")
+        w.setCreator("Future Layout (FutureOS New Dawn)")
         w.setTitle(lay.title or Path(path).stem)
         w.setPageLayout(QPageLayout(QPageSize(size, QPageSize.Point, "", QPageSize.ExactMatch), QPageLayout.Portrait,
                                     QMarginsF(0, 0, 0, 0)))
         p = QPainter()
         if not p.begin(w):
-            raise LayoutError(f"Could not write {Path(path).name}.")
+            raise LayoutError(tr("Could not write {path_name}.", path_name=Path(path).name))
         p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
         for n, idx in enumerate(pages if pages is not None else range(len(lay.pages))):
             if n:

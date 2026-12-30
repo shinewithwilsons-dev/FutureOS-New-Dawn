@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Draw: diagrams, flyers and posters (.mydraw) for Future Office.
 
 Future Draw shares Future Slides' drawing engine. A .mydraw file is the same ZIP layout as
@@ -14,30 +15,17 @@ from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QApplication, QGraphicsScene, QMenu, QToolButton, QWidget
 
 from . import deck as D
+from .draw_file import PAGE_SIZES, Drawing
 from .slides import Slides, build_scene, render_slide
 from .writer import Group, big, icon, small, tab_page
+from .i18n import tr
 
 APP = "Future Draw"
 
-PAGE_SIZES = {                      # pixels at 96 dpi
-    "A4": (794, 1123), "A3": (1123, 1587), "A5": (559, 794), "Letter": (816, 1056),
-    "Poster (A2)": (1587, 2245), "Square social post": (1080, 1080), "Widescreen (16:9)": (1280, 720),
-}
-
-
-class Drawing(D.Deck):
-    MIME = "application/x-future-mydraw"
-    FORMAT = "mydraw"
-    NAME = APP
-
-    @classmethod
-    def blank(cls) -> "Drawing":
-        d = cls(size=PAGE_SIZES["A4"])
-        d.slides.append(D.new_slide("Blank", d.size, d.theme))
-        return d
 
 
 class Draw(Slides):
+    TEMPLATES = "draw"
     count = 0
     APP_NAME, LETTER, ACCENT_C, UNTITLED, ITEM = APP, "D", "#7b1fa2", "Drawing", "page"
     DECK, EXT = Drawing, ".mydraw"
@@ -50,7 +38,7 @@ class Draw(Slides):
         super().__init__(path)
         self.notes.hide()
         for b in self.findChildren(QToolButton):
-            if b.text() in ("▶", "Notes"):          # no slide show or speaker notes in Draw
+            if b.text() in ("▶", tr("Notes")):          # no slide show or speaker notes in Draw
                 b.hide()
 
     # ---- ribbon ----------------------------------------------------------
@@ -90,7 +78,7 @@ class Draw(Slides):
         sz = big("Size", icon("document-properties"), None)
         m = QMenu(self)
         for name, size in PAGE_SIZES.items():
-            m.addAction(f"{name}  ({size[0] * 25.4 / 96:.0f} × {size[1] * 25.4 / 96:.0f} mm)",
+            m.addAction(tr("{name}  ({size_0_25_4_96:.0f} × {size_1_25_4_96:.0f} mm)", name=name, size_0_25_4_96=size[0] * 25.4 / 96, size_1_25_4_96=size[1] * 25.4 / 96),
                         lambda s=size: self.set_size(s))
         sz.setMenu(m)
         sz.setPopupMode(QToolButton.InstantPopup)
@@ -99,16 +87,16 @@ class Draw(Slides):
                              "Swap portrait and landscape"), 0, 1)
         bg = big("Page\nColour", icon("fill-color", "format-fill-color"), None)
         bm = QMenu(self)
-        bm.addAction("Colour for this page…", lambda: self.background(False))
-        bm.addAction("Colour for all pages…", lambda: self.background(True))
-        bm.addAction("Reset", lambda: self.background(None))
+        bm.addAction(tr("Colour for this page…"), lambda: self.background(False))
+        bm.addAction(tr("Colour for all pages…"), lambda: self.background(True))
+        bm.addAction(tr("Reset"), lambda: self.background(None))
         bg.setMenu(bm)
         bg.setPopupMode(QToolButton.InstantPopup)
         g.grid.addWidget(bg, 0, 2)
         th = Group("Colour Schemes")
         for i, (name, t) in enumerate(D.THEMES.items()):
             b = QToolButton()
-            b.setText(name)
+            b.setText(tr(name))
             b.setFixedSize(74, 50)
             b.setStyleSheet(f"QToolButton {{ background:{t['bg']}; color:{t['title']}; border:1px solid #c8c8c8;"
                             f" border-bottom:6px solid {t['accent']}; font-weight:bold; }}")
@@ -134,9 +122,9 @@ class Draw(Slides):
 
     def _thumb_menu(self, pos) -> None:
         m = QMenu(self)
-        m.addAction("New Page", lambda: self.new_slide("Blank"))
-        m.addAction("Duplicate Page", self.duplicate_slide)
-        m.addAction("Delete Page", self.delete_slide)
+        m.addAction(tr("New Page"), lambda: self.new_slide("Blank"))
+        m.addAction(tr("Duplicate Page"), self.duplicate_slide)
+        m.addAction(tr("Delete Page"), self.delete_slide)
         m.exec(self.thumbs.mapToGlobal(pos))
 
     def _shortcuts(self) -> None:
@@ -179,7 +167,7 @@ class Draw(Slides):
             data = p.read_bytes()
             img = QImage.fromData(data)
             if img.isNull():
-                raise D.DeckError("That picture could not be read")
+                raise D.DeckError(tr("That picture could not be read"))
             d = Drawing.blank()
             w, h = d.size
             s = min(1.0, (w - 80) / img.width(), (h - 80) / img.height())
@@ -200,7 +188,7 @@ class Draw(Slides):
             return True
         if ext == ".png":
             render_slide(self.deck, self.cur, self.deck.size[0] * 2).save(str(p))
-            self.statusBar().showMessage(f"Exported {p}", 4000)
+            self.statusBar().showMessage(tr("Exported {x}", x=p), 4000)
             return True
         return super().write(p)
 
@@ -212,14 +200,14 @@ class Draw(Slides):
         gen.setSize(QSize(w, h))
         gen.setViewBox(QRectF(0, 0, w, h))
         gen.setTitle(self.deck.meta.get("title") or p.stem)
-        gen.setDescription("Made with Future Draw")
+        gen.setDescription(tr("Made with Future Draw"))
         scene = QGraphicsScene()
         build_scene(scene, self.deck, self.cur if page is None else page)
         painter = QPainter(gen)
         painter.setRenderHint(QPainter.Antialiasing)
         scene.render(painter, QRectF(0, 0, w, h), QRectF(0, 0, w, h))
         painter.end()
-        self.statusBar().showMessage(f"Exported {p}", 4000)
+        self.statusBar().showMessage(tr("Exported {x}", x=p), 4000)
 
 
 _windows: list[Draw] = []

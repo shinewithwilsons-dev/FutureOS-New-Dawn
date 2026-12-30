@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Pilot core: every action passes the safety policy, then your approval."""
 from __future__ import annotations
 

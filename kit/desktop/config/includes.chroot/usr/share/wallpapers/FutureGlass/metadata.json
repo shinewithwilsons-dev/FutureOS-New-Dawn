@@ -1,0 +1,12 @@
+{
+ "KPlugin": {
+  "Authors": [
+   {
+    "Name": "FutureOS New Dawn"
+   }
+  ],
+  "Id": "FutureGlass",
+  "License": "MIT",
+  "Name": "Future Glass"
+ }
+}

@@ -1,0 +1,11 @@
+Ultron Chat: notices for third-party software
+
+Ultron Chat itself is part of FutureOS New Dawn, and contains no code copied from other chat programs. It uses these, each
+installed whole and unchanged, with its own licence text beside it:
+
+Qt and PySide6      LGPL-3.0        /opt/future-pilot/venv/lib/python3*/site-packages/pyside6*.dist-info
+matplotlib          Matplotlib licence (PSF style)  /opt/future-apps/venv/lib/python3*/site-packages/matplotlib-*.dist-info
+Ollama              MIT             the offline AI's server, a separate program
+Goose               Apache-2.0      only when it is used to act on the PC, a separate program
+bubblewrap, git, poppler-utils, libsecret   Debian packages: /usr/share/doc/<name>/copyright
+The Qwen3 models    Apache-2.0      only the ones on this PC

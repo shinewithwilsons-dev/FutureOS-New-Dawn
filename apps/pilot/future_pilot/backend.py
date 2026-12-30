@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Accessibility backends.
 
 Future Pilot never moves the mouse or reads pixels. It works through the

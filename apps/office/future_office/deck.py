@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """.myslides: Future Slides' presentation model and file formats.
 
 A .myslides file is a ZIP archive holding:
@@ -24,6 +25,10 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
+from .i18n import tr
+
+from .page_html import set_html
+
 MIMETYPE = "application/x-future-myslides"
 VERSION = 1
 MAX_MEMBER = 200 * 1024 * 1024
@@ -47,7 +52,32 @@ THEMES = {
                      tfont="Carlito", bfont="Carlito", deco="band"),
     "Paper":    dict(bg="#fbf7ee", title="#3d2c1e", body="#4b3f33", accent="#9c6644",
                      tfont="Caladea", bfont="Caladea", deco="line"),
+    # Future Glass: a soft slope of colour from bg to bg2, with glass bubbles
+    "Glass Dawn":   dict(bg="#ffeadb", bg2="#e3e6ff", title="#7a2f12", body="#43332d", accent="#b5502b",
+                         tfont="Carlito", bfont="Carlito", deco="glass"),
+    "Glass Sky":    dict(bg="#e6f3ff", bg2="#d9e2ff", title="#143f78", body="#2c3a4e", accent="#2563b8",
+                         tfont="Carlito", bfont="Carlito", deco="glass"),
+    "Glass Sea":    dict(bg="#dff6f3", bg2="#d3e9f7", title="#0d4f55", body="#27424a", accent="#0f7a80",
+                         tfont="Carlito", bfont="Carlito", deco="glass"),
+    "Glass Meadow": dict(bg="#eef7e0", bg2="#d6f0e2", title="#24532a", body="#33452f", accent="#3b7d34",
+                         tfont="Caladea", bfont="Carlito", deco="glass"),
+    "Glass Stone":  dict(bg="#f4f5f7", bg2="#dfe4ea", title="#23303f", body="#3c4754", accent="#50637a",
+                         tfont="Carlito", bfont="Carlito", deco="glass"),
+    "Glass Night":  dict(bg="#131a2e", bg2="#2a2148", title="#ffffff", body="#d5dcee", accent="#ff9b6a",
+                         tfont="Carlito", bfont="Carlito", deco="glass"),
+    "Glass Ember":  dict(bg="#2a1420", bg2="#47201a", title="#fff1e6", body="#f0d6c8", accent="#ff9a5c",
+                         tfont="Caladea", bfont="Carlito", deco="glass"),
+    "Glass Berry":  dict(bg="#2b1237", bg2="#15264a", title="#ffeefa", body="#e3d2ea", accent="#f58ac8",
+                         tfont="Carlito", bfont="Carlito", deco="glass"),
 }
+
+
+
+def mix(a: str, b: str, k: float) -> str:
+    """The colour k of the way from a to b."""
+    x, y = (tuple(int(c[-6:][i:i + 2], 16) for i in (0, 2, 4)) for c in (a, b))
+    return "#" + "".join(f"{round(p + (q - p) * k):02x}" for p, q in zip(x, y))
+
 
 LAYOUTS = ("Title Slide", "Title and Content", "Section Header", "Two Content", "Title Only", "Blank")
 
@@ -68,19 +98,19 @@ def placeholder(role: str, layout: str, size: tuple[int, int], theme: str) -> di
     t = THEMES.get(theme, THEMES["Clean"])
     m = 64 * w // 1280
     if role == "title" and layout == "Title Slide":
-        box, html = (m, h * 0.30, w - 2 * m, 140), _text("Click to add title", 48, t["title"], t["tfont"], True, "center")
+        box, html = (m, h * 0.30, w - 2 * m, 140), _text(tr("Click to add title"), 48, t["title"], t["tfont"], True, "center")
     elif role == "subtitle":
-        box, html = (m, h * 0.30 + 160, w - 2 * m, 80), _text("Click to add subtitle", 24, t["body"], t["bfont"], False, "center")
+        box, html = (m, h * 0.30 + 160, w - 2 * m, 80), _text(tr("Click to add subtitle"), 24, t["body"], t["bfont"], False, "center")
     elif role == "title" and layout == "Section Header":
         box, html = (m, h * 0.40, w - 2 * m, 120), _text("Section title", 44, t["title"], t["tfont"], True)
     elif role == "title":
-        box, html = (m, 36, w - 2 * m, 100), _text("Click to add title", 36, t["title"], t["tfont"], True)
+        box, html = (m, 36, w - 2 * m, 100), _text(tr("Click to add title"), 36, t["title"], t["tfont"], True)
     elif role == "left":
-        box, html = (m, 160, (w - 3 * m) / 2, h - 220), _bullets("Click to add text", 22, t)
+        box, html = (m, 160, (w - 3 * m) / 2, h - 220), _bullets(tr("Click to add text"), 22, t)
     elif role == "right":
-        box, html = (2 * m + (w - 3 * m) / 2, 160, (w - 3 * m) / 2, h - 220), _bullets("Click to add text", 22, t)
+        box, html = (2 * m + (w - 3 * m) / 2, 160, (w - 3 * m) / 2, h - 220), _bullets(tr("Click to add text"), 22, t)
     else:  # body
-        box, html = (m, 160, w - 2 * m, h - 220), _bullets("Click to add text", 24, t)
+        box, html = (m, 160, w - 2 * m, h - 220), _bullets(tr("Click to add text"), 24, t)
     x, y, bw, bh = box
     return new_element("text", x, y, bw, bh, html=html, role=role, hint=True)
 
@@ -175,17 +205,17 @@ class Deck:
         try:
             z = zipfile.ZipFile(path)
         except (zipfile.BadZipFile, OSError) as exc:
-            raise DeckError(f"Not a .{cls.FORMAT} file: {exc}") from exc
+            raise DeckError(tr("Not a .{cls_format} file: {exc}", cls_format=cls.FORMAT, exc=exc)) from exc
         with z:
             names = set(z.namelist())
             if "mimetype" not in names or z.read("mimetype").decode(errors="replace") != cls.MIME:
-                raise DeckError(f"Not a .{cls.FORMAT} file (missing or wrong mimetype)")
+                raise DeckError(tr("Not a .{cls_format} file (missing or wrong mimetype)", cls_format=cls.FORMAT))
             for info in z.infolist():
                 if info.file_size > MAX_MEMBER:
-                    raise DeckError(f"{info.filename} is too large")
+                    raise DeckError(tr("{info_filename} is too large", info_filename=info.filename))
             meta = json.loads(z.read("meta.json")) if "meta.json" in names else {}
             if int(meta.get("version", 1)) > VERSION:
-                raise DeckError(f"This file was made by a newer {cls.NAME}")
+                raise DeckError(tr("This file was made by a newer {cls_name}", cls_name=cls.NAME))
             data = json.loads(z.read("slides.json"))
             media = {_safe(n[6:]): z.read(n) for n in names if n.startswith("media/") and not n.endswith("/")}
         d = cls(meta=meta, media=media)
@@ -221,7 +251,7 @@ def _now() -> str:
 def _safe(name: str) -> str:
     base = PurePosixPath(name.replace("\\", "/")).name
     if not base or base in (".", ".."):
-        raise DeckError(f"Bad media name {name!r}")
+        raise DeckError(tr("Bad media name {name!r}", name=name))
     return base
 
 
@@ -230,14 +260,14 @@ def _safe(name: str) -> str:
 # ---------------------------------------------------------------------------
 def _rgb(colour: str):
     from pptx.dml.color import RGBColor
-    return RGBColor.from_string(colour.lstrip("#")[:6].upper())
+    return RGBColor.from_string(colour.lstrip("#")[-6:].upper())     # "#99aabbcc" is see-through; keep its colour
 
 
 def _html_paragraphs(html: str):
     """Yield (alignment, bullet, [(text, bold, italic, underline, size_pt, colour, font)]) per paragraph."""
     from PySide6.QtGui import QTextDocument
     d = QTextDocument()
-    d.setHtml(html)
+    set_html(d, html)
     b = d.begin()
     while b.isValid():
         al = b.blockFormat().alignment()
@@ -345,126 +375,13 @@ def save_pptx(deck: Deck, path: str | Path) -> None:
 
 
 def load_pptx(path: str | Path) -> Deck:
-    import html as H
-    from pptx import Presentation
-    from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE
-    from pptx.exc import PackageNotFoundError
-
+    from .formats.common import FormatError
+    from .formats.pptx_in import read
+    if not Path(path).stat().st_size:           # "New presentation" in a file manager makes a file with nothing in it
+        return Deck.blank()
     try:
-        prs = Presentation(str(path))
-    except (PackageNotFoundError, KeyError, ValueError, zipfile.BadZipFile) as exc:
-        raise DeckError(f"Could not read the PowerPoint file: {exc}") from exc
-    sw, sh = int(prs.slide_width or 12192000), int(prs.slide_height or 6858000)
-    deck = Deck(size=(round(sw / EMU), round(sh / EMU)), theme="Clean",
-                meta={"title": prs.core_properties.title or ""})
-    shape_kind = {MSO_SHAPE.RECTANGLE: "rect", MSO_SHAPE.ROUNDED_RECTANGLE: "round", MSO_SHAPE.OVAL: "ellipse",
-                  MSO_SHAPE.ISOSCELES_TRIANGLE: "triangle", MSO_SHAPE.RIGHT_ARROW: "arrow", MSO_SHAPE.DIAMOND: "diamond",
-                  MSO_SHAPE.HEXAGON: "hexagon", MSO_SHAPE.STAR_5_POINT: "star",
-                  MSO_SHAPE.ROUNDED_RECTANGULAR_CALLOUT: "callout", MSO_SHAPE.BALLOON: "callout",
-                  MSO_SHAPE.PARALLELOGRAM: "parallelogram"}     # BALLOON shares wedgeRoundRectCallout
-
-    def colour(fmt) -> str | None:
-        try:
-            if fmt.type is not None and fmt.rgb is not None:
-                return "#" + str(fmt.rgb).lower()
-        except (AttributeError, TypeError, ValueError):
-            pass
-        return None
-
-    def fill_colour(shp) -> str | None:
-        try:
-            if shp.fill.type == 1:    # MSO_FILL.SOLID
-                return colour(shp.fill.fore_color)
-        except (AttributeError, TypeError, ValueError, NotImplementedError):
-            pass
-        return None
-
-    def text_html(tf, is_title: bool) -> str:
-        out = []
-        for p in tf.paragraphs:
-            al = {1: "left", 2: "center", 3: "right", 4: "justify"}.get(int(p.alignment) if p.alignment else 1, "left")
-            spans = []
-            for r in p.runs:
-                st = []
-                sz = r.font.size.pt if r.font.size else (36 if is_title else 20)
-                st.append(f"font-size:{sz:g}pt")
-                if r.font.bold:
-                    st.append("font-weight:700")
-                if r.font.italic:
-                    st.append("font-style:italic")
-                if r.font.underline:
-                    st.append("text-decoration:underline")
-                c = colour(r.font.color) if r.font.color is not None else None
-                if c:
-                    st.append(f"color:{c}")
-                if r.font.name:
-                    st.append(f"font-family:'{H.escape(r.font.name)}'")
-                spans.append(f'<span style="{";".join(st)}">{H.escape(r.text)}</span>')
-            bullet = p._p.pPr is not None and any(ch.tag.endswith("buChar") for ch in p._p.pPr)
-            body = "".join(spans) or "&nbsp;"
-            out.append(f"<ul><li>{body}</li></ul>" if bullet else f'<p align="{al}" style="margin:0">{body}</p>')
-        return "".join(out)
-
-    def walk(shapes, dx=0, dy=0):
-        for shp in shapes:
-            if shp.shape_type == MSO_SHAPE_TYPE.GROUP:
-                yield from walk(shp.shapes, dx, dy)
-                continue
-            yield shp
-
-    for ps in prs.slides:
-        s = {"layout": "Blank", "notes": "", "bg": None, "transition": "None", "elements": []}
-        try:
-            if ps.background.fill.type == 1:
-                s["bg"] = colour(ps.background.fill.fore_color)
-        except (AttributeError, TypeError, ValueError, NotImplementedError):
-            pass
-        for shp in walk(ps.shapes):
-            if shp.left is None or shp.width is None:
-                continue
-            x, y, w, h = (round(int(v) / EMU) for v in (shp.left, shp.top, shp.width, shp.height))
-            kw = {"rot": float(getattr(shp, "rotation", 0) or 0)}
-            is_title = shp.name == "Title" or (shp.is_placeholder and "title" in str(shp.placeholder_format.type).lower())
-            if shp.shape_type == MSO_SHAPE_TYPE.PICTURE:
-                try:
-                    img = shp.image
-                    kw["media"] = deck.add_media(img.blob, img.ext)
-                except (AttributeError, ValueError, KeyError):
-                    continue
-                s["elements"].append(new_element("image", x, y, w, h, **kw))
-                continue
-            if shp.shape_type in (MSO_SHAPE_TYPE.LINE,) or shp.__class__.__name__ == "Connector":
-                try:
-                    lc = colour(shp.line.color)
-                except (AttributeError, TypeError):
-                    lc = None
-                ln = shp._element.find(".//" + "{http://schemas.openxmlformats.org/drawingml/2006/main}ln")
-                ends = {} if ln is None else {
-                    "arrow_start": any(c.tag.endswith("headEnd") and c.get("type", "none") != "none" for c in ln),
-                    "arrow_end": any(c.tag.endswith("tailEnd") and c.get("type", "none") != "none" for c in ln)}
-                s["elements"].append(new_element("line", x, y, w, h, line=lc or "#404040", **ends, **kw))
-                continue
-            kind = "text"
-            if shp.shape_type == MSO_SHAPE_TYPE.AUTO_SHAPE:
-                try:
-                    kind = shape_kind.get(shp.auto_shape_type, "rect")
-                except (AttributeError, ValueError, NotImplementedError):
-                    kind = "rect"
-            kw["fill"] = fill_colour(shp)
-            if kind != "text":
-                try:
-                    kw["line"] = colour(shp.line.color) if shp.line.fill.type == 1 else None
-                except (AttributeError, TypeError, ValueError, NotImplementedError):
-                    kw["line"] = None
-            if shp.has_text_frame and shp.text_frame.text.strip():
-                kw["html"] = text_html(shp.text_frame, is_title)
-            elif kind == "text":
-                continue
-            kw["role"] = "title" if is_title else None
-            s["elements"].append(new_element(kind, x, y, w, h, **kw))
-        if ps.has_notes_slide:
-            s["notes"] = ps.notes_slide.notes_text_frame.text
-        deck.slides.append(s)
-    if not deck.slides:
-        deck.slides.append(new_slide("Blank", deck.size, deck.theme))
-    return deck
+        return read(path)
+    except FormatError as exc:
+        raise DeckError(tr("Could not read the PowerPoint file: {exc}", exc=exc)) from exc
+    except (ValueError, KeyError, IndexError, AttributeError, TypeError, RecursionError) as exc:
+        raise DeckError(tr("Could not read the PowerPoint file: it is damaged.")) from exc

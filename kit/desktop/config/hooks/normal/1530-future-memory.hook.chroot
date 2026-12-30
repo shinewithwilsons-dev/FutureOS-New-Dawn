@@ -1,5 +1,6 @@
 #!/bin/sh
-# Future OS: compressed swap in RAM (zram) so 4-8 GB PCs cope with the offline AI and big apps,
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn: compressed swap in RAM (zram) so 4-8 GB PCs cope with the offline AI and big apps,
 # and no screen lock in the live session (it locked during installs).
 set -e
 apt-get install -y --no-install-recommends zram-tools
@@ -24,7 +25,7 @@ mkdir -p /etc/xdg/autostart
 cat > /etc/xdg/autostart/future-live-nolock.desktop <<'NEOF'
 [Desktop Entry]
 Type=Application
-Name=Future OS live session: no screen lock
+Name=FutureOS New Dawn live session: no screen lock
 Exec=/usr/libexec/future-live-nolock
 OnlyShowIn=KDE;
 NoDisplay=true

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Future OS 0.6.3: Goose (github.com/aaif-goose/goose, Apache-2.0) is Ultron's engine, behind the Orb.
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.6.3: Goose (github.com/aaif-goose/goose, Apache-2.0) is Ultron's engine, behind the Orb.
 # The CLI is pinned to one release and checked against its published SHA-256 before it is installed.
 # How much Goose may do follows the Assistant setting and the PC's memory, through `future-ai goose-config`.
 set -e
@@ -8,7 +9,7 @@ FILE=goose-x86_64-unknown-linux-gnu.tar.bz2
 SHA=60d18abe7a93a38b4986192e317e11346761c4d25a5bd6faf831a1fc3246f4ad
 apt-get install -y --no-install-recommends curl ca-certificates bzip2 python3-yaml
 W=$(mktemp -d)
-curl -fsSL --retry 5 -o "$W/$FILE" "https://github.com/aaif-goose/goose/releases/download/v$VER/$FILE"
+curl -fsSL --retry 5 --retry-all-errors -o "$W/$FILE" "https://github.com/aaif-goose/goose/releases/download/v$VER/$FILE"
 echo "$SHA  $W/$FILE" | sha256sum -c -
 tar xjf "$W/$FILE" -C "$W"
 B=$(find "$W" -type f -name goose -perm -u+x | head -1)
@@ -28,7 +29,7 @@ mkdir -p /etc/xdg/autostart
 cat > /etc/xdg/autostart/future-goose-config.desktop <<'DESK'
 [Desktop Entry]
 Type=Application
-Name=Future OS assistant settings
+Name=FutureOS New Dawn assistant settings
 Exec=/usr/local/bin/future-ai goose-config
 NoDisplay=true
 X-KDE-autostart-phase=1
@@ -39,7 +40,7 @@ test -x /usr/local/bin/future-ai
 T=$(mktemp -d)
 HOME=$T XDG_CONFIG_HOME=$T/.config /usr/local/bin/future-ai goose-config
 python3 -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1])); assert d["GOOSE_PROVIDER"] == "ollama", d; print("1510: goose config", d["GOOSE_MODEL"], d["GOOSE_MODE"])' "$T/.config/goose/config.yaml"
-head -1 "$T/.config/goose/config.yaml" | grep -q 'Managed by Future OS'
+head -1 "$T/.config/goose/config.yaml" | grep -q 'Managed by FutureOS New Dawn'
 rm -rf "$T"
 # Open Ultron is gone.
 test ! -e /opt/open-ultron && test ! -e /usr/local/bin/ultron && test ! -e /usr/share/applications/open-ultron.desktop

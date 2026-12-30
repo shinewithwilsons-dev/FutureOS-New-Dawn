@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """.mynotes: Future Notes' notebook format.
 
 A .mynotes file is a ZIP archive holding:
@@ -19,6 +20,7 @@ import time
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+from .i18n import tr
 
 MIMETYPE = "application/x-future-mynotes"
 VERSION = 1
@@ -184,22 +186,22 @@ class Notebook:
         try:
             z = zipfile.ZipFile(path)
         except (zipfile.BadZipFile, OSError) as exc:
-            raise NotebookError(f"Not a .mynotes file: {exc}") from exc
+            raise NotebookError(tr("Not a .mynotes file: {exc}", exc=exc)) from exc
         with z:
             names = set(z.namelist())
 
             def read(name: str) -> bytes:
                 info = z.getinfo(name)
                 if info.file_size > MAX_MEMBER:
-                    raise NotebookError(f"{name} is too large")
+                    raise NotebookError(tr("{name} is too large", name=name))
                 return z.read(name)
 
             if "mimetype" not in names or read("mimetype").decode(errors="replace").strip() != MIMETYPE:
-                raise NotebookError("Not a Future Notes notebook")
+                raise NotebookError(tr("Not a Future Notes notebook"))
             try:
                 meta = json.loads(read("notebook.json"))
             except (KeyError, ValueError) as exc:
-                raise NotebookError(f"Damaged notebook: {exc}") from exc
+                raise NotebookError(tr("Damaged notebook: {exc}", exc=exc)) from exc
             nb = cls(meta.get("title", "Notebook"), created=meta.get("created", _now()))
             for sd in meta.get("sections", []):
                 s = Section(sd.get("title", "Section"), sd.get("colour", COLOURS[0]), id=_clean_id(sd.get("id")))

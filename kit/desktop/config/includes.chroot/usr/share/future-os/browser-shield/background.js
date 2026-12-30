@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: © 2026 Toparma Ltd
 /* Future Shield for Future Browser: background worker.
    Blocking itself is done by Chromium from the rule files. This worker keeps a 30-day report of what was
    blocked, turns protection off per site or per category, checks finished downloads with Future Shield

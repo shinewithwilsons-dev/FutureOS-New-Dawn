@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Design: screens for apps and websites, reusable components and clickable prototypes (.mydesign)."""
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
                                QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QSizePolicy, QSpinBox, QTabWidget,
                                QToolButton, QVBoxLayout, QWidget)
+from .choice import Choice
+from future_lang import tr as tr_
 
 APP = "Future Design"
 ACCENT = "#5b5bd6"
@@ -262,7 +265,7 @@ class Canvas(QWidget):
         if tool in ("rect", "ellipse", "text", "line", "screen"):
             s = w.doc.screen_at(cp)
             if tool != "screen" and not s:
-                w.statusBar().showMessage("Draw inside a screen. Make one with the ▯ tool or Screen ▸ New screen.", 4000)
+                w.statusBar().showMessage(tr_("Draw inside a screen. Make one with the ▯ tool or Screen ▸ New screen."), 4000)
                 return
             self.drag = {"kind": "create", "tool": tool, "screen": s, "c0": cp, "v0": vp, "v1": vp}
             return
@@ -484,7 +487,7 @@ class Canvas(QWidget):
             if c:
                 w.select_screen(c)
                 self.fit([c])
-                w.statusBar().showMessage("Editing the main component: changes show in every copy.", 5000)
+                w.statusBar().showMessage(tr_("Editing the main component: changes show in every copy."), 5000)
 
     def wheelEvent(self, ev) -> None:
         if ev.modifiers() & Qt.ControlModifier:
@@ -507,23 +510,23 @@ class Canvas(QWidget):
             w.select_screen(s)
         m = QMenu(self)
         if w.sel:
-            m.addAction("Duplicate", w.duplicate)
-            m.addAction("Delete", w.delete)
+            m.addAction(tr_("Duplicate"), w.duplicate)
+            m.addAction(tr_("Delete"), w.delete)
             m.addSeparator()
-            m.addAction("Bring to front", lambda: w.restack("front"))
-            m.addAction("Send to back", lambda: w.restack("back"))
+            m.addAction(tr_("Bring to front"), lambda: w.restack("front"))
+            m.addAction(tr_("Send to back"), lambda: w.restack("back"))
             m.addSeparator()
-            m.addAction("Make component", w.make_component)
+            m.addAction(tr_("Make component"), w.make_component)
             if len(w.sel) == 1 and w.selected()[0].kind == "instance":
-                m.addAction("Detach from component", w.detach)
+                m.addAction(tr_("Detach from component"), w.detach)
         elif s:
-            m.addAction("Rename screen…", w.rename_screen)
-            m.addAction("Duplicate screen", w.duplicate_screen)
+            m.addAction(tr_("Rename screen…"), w.rename_screen)
+            m.addAction(tr_("Duplicate screen"), w.duplicate_screen)
             if not s.is_component:
-                m.addAction("Start the prototype here", w.set_home)
-            m.addAction("Delete screen", w.delete_screen)
+                m.addAction(tr_("Start the prototype here"), w.set_home)
+            m.addAction(tr_("Delete screen"), w.delete_screen)
         else:
-            m.addAction("New screen here", lambda: w.new_screen_at(cp))
+            m.addAction(tr_("New screen here"), lambda: w.new_screen_at(cp))
         m.exec(ev.globalPosition().toPoint())
 
 
@@ -662,7 +665,7 @@ class Player(QWidget):
             self.k = 0.0
             self.anim.stop()
             self.anim.start()
-        self.window().setWindowTitle(f"{s.name} — Preview — {APP}")
+        self.window().setWindowTitle(tr_("{s_name} — Preview — {app}", s_name=s.name, app=APP))
         return True
 
     def restart(self, start: str) -> None:
@@ -689,7 +692,7 @@ class Player(QWidget):
 class PreviewWindow(QDialog):
     def __init__(self, parent, doc: D.Design, start: str) -> None:
         super().__init__(parent)
-        self.setWindowTitle(f"Preview — {APP}")
+        self.setWindowTitle(tr_("Preview — {app}", app=APP))
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         self.player = Player(copy.deepcopy(doc), start)
@@ -697,11 +700,11 @@ class PreviewWindow(QDialog):
         v.addWidget(self.player, 1)
         bar = QHBoxLayout()
         bar.setContentsMargins(10, 6, 10, 8)
-        back = QPushButton("‹ Back")
+        back = QPushButton(tr_("‹ Back"))
         back.clicked.connect(lambda: self.player.go("back", "Slide right"))
-        again = QPushButton("⟲ Start again")
+        again = QPushButton(tr_("⟲ Start again"))
         again.clicked.connect(lambda: self.player.restart(doc.home))
-        hint = QLabel("Click the design to use it. Click anywhere else to see what's clickable.")
+        hint = QLabel(tr_("Click the design to use it. Click anywhere else to see what's clickable."))
         hint.setStyleSheet("color:#9e9ea8")
         bar.addWidget(back)
         bar.addWidget(again)
@@ -718,11 +721,11 @@ class PreviewWindow(QDialog):
 class NewDialog(QDialog):
     def __init__(self, parent) -> None:
         super().__init__(parent)
-        self.setWindowTitle("New design")
+        self.setWindowTitle(tr_("New design"))
         v = QVBoxLayout(self)
         self.buttons = []
         for key, label in D.TEMPLATES.items():
-            b = QRadioButton(label)
+            b = QRadioButton(tr_(label))
             b.setProperty("key", key)
             v.addWidget(b)
             self.buttons.append(b)
@@ -740,18 +743,18 @@ class NewDialog(QDialog):
 class ExportDialog(QDialog):
     def __init__(self, parent, has_selection: bool) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Export")
+        self.setWindowTitle(tr_("Export"))
         f = QFormLayout(self)
-        self.which = QComboBox()
+        self.which = Choice()
         self.which.addItems((["This screen"] if has_selection else []) + ["All screens", "All screens and components"])
-        f.addRow("What", self.which)
-        self.fmt = QComboBox()
+        f.addRow(tr_("What"), self.which)
+        self.fmt = Choice()
         self.fmt.addItems(["PNG 1×", "PNG 2× (sharp on phones)", "PNG 3×", "SVG (for the web)",
                            "PDF (one page per screen)"])
         self.fmt.setCurrentIndex(1)
-        f.addRow("As", self.fmt)
+        f.addRow(tr_("As"), self.fmt)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText("Export…")
+        bb.button(QDialogButtonBox.Ok).setText(tr_("Export…"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         f.addRow(bb)
@@ -764,7 +767,7 @@ def _swatch(btn: QPushButton, colour: str, label: str) -> None:
         btn.setText(colour)
     else:
         btn.setStyleSheet("")
-        btn.setText(label)
+        btn.setText(tr_(label))
 
 
 # ---------------------------------------------------------------- main window
@@ -800,7 +803,7 @@ class DesignWindow(QMainWindow):
     def _build(self) -> None:
         mb = self.menuBar()
         mb.setStyleSheet("QMenuBar { background:#1f1f24; color:#e0e0e0; } QMenuBar::item:selected { background:#33333b; }")
-        fm = mb.addMenu("&File")
+        fm = mb.addMenu(tr_("&File"))
         self._act(fm, "New…", self.new_dialog, QKeySequence.New)
         self._act(fm, "Open…", self.open_dialog, QKeySequence.Open)
         self._act(fm, "Save", self.save, QKeySequence.Save)
@@ -809,7 +812,7 @@ class DesignWindow(QMainWindow):
         self._act(fm, "Export…", self.export_dialog, "Ctrl+E")
         fm.addSeparator()
         self._act(fm, "Close", self.close, QKeySequence.Close)
-        em = mb.addMenu("&Edit")
+        em = mb.addMenu(tr_("&Edit"))
         self._act(em, "Undo", self.undo, QKeySequence.Undo)
         self._act(em, "Redo", self.redo, QKeySequence.Redo)
         em.addSeparator()
@@ -818,7 +821,7 @@ class DesignWindow(QMainWindow):
         self._act(em, "Duplicate", self.duplicate, "Ctrl+D")
         self._act(em, "Delete", self.delete, QKeySequence.Delete)
         self._act(em, "Select all on this screen", self.select_all, QKeySequence.SelectAll)
-        am = mb.addMenu("&Arrange")
+        am = mb.addMenu(tr_("&Arrange"))
         self._act(am, "Bring to front", lambda: self.restack("front"), "Ctrl+Shift+]")
         self._act(am, "Bring forward", lambda: self.restack("up"), "Ctrl+]")
         self._act(am, "Send backward", lambda: self.restack("down"), "Ctrl+[")
@@ -830,19 +833,19 @@ class DesignWindow(QMainWindow):
         am.addSeparator()
         self._act(am, "Spread out across", lambda: self.distribute("x"))
         self._act(am, "Spread out down", lambda: self.distribute("y"))
-        cm = mb.addMenu("&Components")
+        cm = mb.addMenu(tr_("&Components"))
         self._act(cm, "Make component", self.make_component, "Ctrl+Alt+K")
         self._act(cm, "Detach from component", self.detach)
         self._act(cm, "Edit main component", self.edit_main)
-        sm = mb.addMenu("&Screen")
-        dm = sm.addMenu("New screen")
+        sm = mb.addMenu(tr_("&Screen"))
+        dm = sm.addMenu(tr_("New screen"))
         for name, (w, h) in D.DEVICES.items():
             self._act(dm, name, lambda w=w, h=h, n=name: self.new_screen(w, h, n.split(" (")[0]))
         self._act(sm, "Duplicate screen", self.duplicate_screen)
         self._act(sm, "Rename screen…", self.rename_screen, "F2")
         self._act(sm, "Delete screen", self.delete_screen)
         self._act(sm, "Start the prototype here", self.set_home)
-        vm = mb.addMenu("&View")
+        vm = mb.addMenu(tr_("&View"))
         self._act(vm, "Zoom in", lambda: self.canvas.zoom_at(1.25), QKeySequence.ZoomIn)
         self._act(vm, "Zoom out", lambda: self.canvas.zoom_at(0.8), QKeySequence.ZoomOut)
         self._act(vm, "Show everything", self.canvas.fit, "Ctrl+0")
@@ -852,7 +855,7 @@ class DesignWindow(QMainWindow):
         self.snap_act = self._act(vm, "Snap to grid and edges", lambda: None)
         self.snap_act.setCheckable(True)
         self.snap_act.setChecked(True)
-        pm = mb.addMenu("&Prototype")
+        pm = mb.addMenu(tr_("&Prototype"))
         self.proto_act = self._act(pm, "Show links", self.toggle_proto, "Ctrl+Shift+P")
         self.proto_act.setCheckable(True)
         self._act(pm, "Preview", self.preview, "Ctrl+Return")
@@ -867,7 +870,7 @@ class DesignWindow(QMainWindow):
         self.tool_acts = {}
         for key, icon, tip, sc in TOOLS:
             a = QAction(icon, self)
-            a.setToolTip(tip)
+            a.setToolTip(tr_(tip))
             a.setCheckable(True)
             a.setShortcut(sc)
             a.triggered.connect(lambda _=False, k=key: self.set_tool(k))
@@ -876,14 +879,14 @@ class DesignWindow(QMainWindow):
             self.tool_acts[key] = a
         self.tool_acts["select"].setChecked(True)
         a = tb.addAction("🖼", self.add_picture)
-        a.setToolTip("Picture (Shift+Ctrl+I)")
+        a.setToolTip(tr_("Picture (Shift+Ctrl+I)"))
         a.setShortcut("Shift+Ctrl+I")
         tb.addSeparator()
         a = tb.addAction("◆", self.make_component)
-        a.setToolTip("Make component (Ctrl+Alt+K)")
+        a.setToolTip(tr_("Make component (Ctrl+Alt+K)"))
         tb.addSeparator()
         tb.addAction(self.proto_act)
-        self.proto_act.setText("⇢ Prototype")
+        self.proto_act.setText(tr_("⇢ Prototype"))
         tb.addSeparator()
         self.zoom_label = QLabel("75%")
         self.zoom_label.setStyleSheet("color:#bdbdc6; padding: 0 8px")
@@ -892,13 +895,13 @@ class DesignWindow(QMainWindow):
         spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         tb.addWidget(spacer)
         play = QToolButton()
-        play.setText("▶ Preview")
+        play.setText(tr_("▶ Preview"))
         play.setStyleSheet(f"QToolButton {{ background:{ACCENT}; color:white; font-weight:600; padding:4px 12px; "
                            "font-size:13px; border-radius:6px; }")
         play.clicked.connect(lambda: self.preview())
         tb.addWidget(play)
         exp = QToolButton()
-        exp.setText("Export…")
+        exp.setText(tr_("Export…"))
         exp.setStyleSheet("QToolButton { color:white; padding:4px 10px; font-size:13px; }")
         exp.clicked.connect(self.export_dialog)
         tb.addWidget(exp)
@@ -924,7 +927,7 @@ class DesignWindow(QMainWindow):
         pf.addRow(self.what)
         self.name_edit = QLineEdit()
         self.name_edit.editingFinished.connect(lambda: self.set_field("name", self.name_edit.text().strip() or "Layer"))
-        pf.addRow("Name", self.name_edit)
+        pf.addRow(tr_("Name"), self.name_edit)
         self.geo = {}
         row = QHBoxLayout()
         row2 = QHBoxLayout()
@@ -936,13 +939,13 @@ class DesignWindow(QMainWindow):
             sp.editingFinished.connect(lambda k=key: self.set_geo(k))
             lay.addWidget(sp)
             self.geo[key] = sp
-        pf.addRow("Position", row)
-        pf.addRow("Size", row2)
-        self.device = QComboBox()
+        pf.addRow(tr_("Position"), row)
+        pf.addRow(tr_("Size"), row2)
+        self.device = Choice()
         self.device.addItem("Choose a size…")
         self.device.addItems(list(D.DEVICES))
         self.device.activated.connect(self.set_device)
-        pf.addRow("Screen size", self.device)
+        pf.addRow(tr_("Screen size"), self.device)
         crow = QHBoxLayout()
         self.fill_btn = QPushButton()
         self.fill_btn.clicked.connect(lambda: self.pick_colour("fill"))
@@ -950,7 +953,7 @@ class DesignWindow(QMainWindow):
         self.fill2_btn.clicked.connect(lambda: self.pick_colour("fill2"))
         crow.addWidget(self.fill_btn)
         crow.addWidget(self.fill2_btn)
-        pf.addRow("Fill", crow)
+        pf.addRow(tr_("Fill"), crow)
         srow = QHBoxLayout()
         self.stroke_btn = QPushButton()
         self.stroke_btn.clicked.connect(lambda: self.pick_colour("stroke"))
@@ -961,7 +964,7 @@ class DesignWindow(QMainWindow):
         self.stroke_w.valueChanged.connect(lambda v: self.set_field("stroke_w", v))
         srow.addWidget(self.stroke_btn)
         srow.addWidget(self.stroke_w)
-        pf.addRow("Outline", srow)
+        pf.addRow(tr_("Outline"), srow)
         orow = QHBoxLayout()
         self.radius = QSpinBox()
         self.radius.setRange(0, 999)
@@ -974,24 +977,24 @@ class DesignWindow(QMainWindow):
         orow.addWidget(self.radius)
         orow.addWidget(self.opacity)
         pf.addRow("", orow)
-        self.shadow = QCheckBox("Drop shadow")
+        self.shadow = QCheckBox(tr_("Drop shadow"))
         self.shadow.toggled.connect(lambda v: self.set_field("shadow", v))
         pf.addRow("", self.shadow)
         self.text_edit = QPlainTextEdit()
         self.text_edit.setMaximumHeight(80)
         self.text_edit.textChanged.connect(self.text_changed)
-        pf.addRow("Text", self.text_edit)
+        pf.addRow(tr_("Text"), self.text_edit)
         self.font_box = QFontComboBox()
         self.font_box.currentFontChanged.connect(lambda f: self.set_field("font", f.family()))
-        pf.addRow("Font", self.font_box)
+        pf.addRow(tr_("Font"), self.font_box)
         trow = QHBoxLayout()
         self.size_spin = QSpinBox()
         self.size_spin.setRange(4, 400)
         self.size_spin.setSuffix(" px")
         self.size_spin.valueChanged.connect(lambda v: self.set_field("size", float(v)))
-        self.bold = QCheckBox("Bold")
+        self.bold = QCheckBox(tr_("Bold"))
         self.bold.toggled.connect(lambda v: self.set_field("bold", v))
-        self.italic = QCheckBox("Italic")
+        self.italic = QCheckBox(tr_("Italic"))
         self.italic.toggled.connect(lambda v: self.set_field("italic", v))
         self.colour_btn = QPushButton()
         self.colour_btn.clicked.connect(lambda: self.pick_colour("colour"))
@@ -1000,38 +1003,38 @@ class DesignWindow(QMainWindow):
         trow.addWidget(self.italic)
         pf.addRow("", trow)
         arow = QHBoxLayout()
-        self.align = QComboBox()
+        self.align = Choice()
         self.align.addItems(["left", "centre", "right"])
         self.align.currentTextChanged.connect(lambda v: self.set_field("align", v))
-        self.valign = QComboBox()
+        self.valign = Choice()
         self.valign.addItems(["top", "middle", "bottom"])
         self.valign.currentTextChanged.connect(lambda v: self.set_field("valign", v))
         arow.addWidget(self.align)
         arow.addWidget(self.valign)
         arow.addWidget(self.colour_btn)
-        pf.addRow("Align", arow)
-        self.fit_box = QComboBox()
+        pf.addRow(tr_("Align"), arow)
+        self.fit_box = Choice()
         self.fit_box.addItems(["cover", "contain", "stretch"])
         self.fit_box.currentTextChanged.connect(lambda v: self.set_field("fit", v))
-        pf.addRow("Picture", self.fit_box)
+        pf.addRow(tr_("Picture"), self.fit_box)
         self.over_box = QWidget()
         self.over_lay = QFormLayout(self.over_box)
         self.over_lay.setContentsMargins(0, 0, 0, 0)
         pf.addRow(self.over_box)
-        sep = QLabel("Prototype")
+        sep = QLabel(tr_("Prototype"))
         sep.setStyleSheet(f"font-weight:600; color:{LINK}; padding-top:8px")
         pf.addRow(sep)
         self.link_box = QComboBox()
         self.link_box.activated.connect(self.set_link)
-        pf.addRow("On click go to", self.link_box)
-        self.trans_box = QComboBox()
+        pf.addRow(tr_("On click go to"), self.link_box)
+        self.trans_box = Choice()
         self.trans_box.addItems(D.TRANSITIONS)
         self.trans_box.currentTextChanged.connect(lambda v: self.set_field("transition", v))
-        pf.addRow("Animation", self.trans_box)
-        self.home_box = QCheckBox("Prototype starts on this screen")
+        pf.addRow(tr_("Animation"), self.trans_box)
+        self.home_box = QCheckBox(tr_("Prototype starts on this screen"))
         self.home_box.toggled.connect(lambda v: v and self.set_home())
         pf.addRow("", self.home_box)
-        tabs.addTab(props, "Design")
+        tabs.addTab(props, tr_("Design"))
 
         layers = QWidget()
         lv = QVBoxLayout(layers)
@@ -1043,42 +1046,42 @@ class DesignWindow(QMainWindow):
         lrow = QHBoxLayout()
         for text, fn in (("👁", self.toggle_visible), ("🔒", self.toggle_lock), ("▲", lambda: self.restack("up")),
                          ("▼", lambda: self.restack("down"))):
-            b = QPushButton(text)
+            b = QPushButton(tr_(text))
             b.clicked.connect(fn)
             lrow.addWidget(b)
         lv.addLayout(lrow)
-        tabs.addTab(layers, "Layers")
+        tabs.addTab(layers, tr_("Layers"))
 
         comps = QWidget()
         cv = QVBoxLayout(comps)
-        cv.addWidget(QLabel("Components: pick one and press Insert (or double-click it)."))
+        cv.addWidget(QLabel(tr_("Components: pick one and press Insert (or double-click it).")))
         self.comp_list = QListWidget()
         self.comp_list.setIconSize(QSize(72, 40))
         self.comp_list.itemDoubleClicked.connect(lambda it: self.insert_component(it.data(Qt.UserRole)))
         cv.addWidget(self.comp_list)
         crow2 = QHBoxLayout()
-        ins = QPushButton("Insert")
+        ins = QPushButton(tr_("Insert"))
         ins.clicked.connect(lambda: self.comp_list.currentItem() and
                             self.insert_component(self.comp_list.currentItem().data(Qt.UserRole)))
-        ed = QPushButton("Edit main")
+        ed = QPushButton(tr_("Edit main"))
         ed.clicked.connect(lambda: self.comp_list.currentItem() and
                            self.edit_main(self.comp_list.currentItem().data(Qt.UserRole)))
         crow2.addWidget(ins)
         crow2.addWidget(ed)
         cv.addLayout(crow2)
-        cv.addWidget(QLabel("Screens"))
+        cv.addWidget(QLabel(tr_("Screens")))
         self.screen_list = QListWidget()
         self.screen_list.itemClicked.connect(lambda it: self._screen_picked(it.data(Qt.UserRole)))
         cv.addWidget(self.screen_list)
-        tabs.addTab(comps, "Components")
+        tabs.addTab(comps, tr_("Components"))
         self.tabs = tabs
 
-        self.statusBar().showMessage("Draw with the tools above. Drag a screen by its name. Space+drag or the middle "
-                                     "button moves around; Ctrl+wheel zooms.")
+        self.statusBar().showMessage(tr_("Draw with the tools above. Drag a screen by its name. Space+drag or the middle "
+                                     "button moves around; Ctrl+wheel zooms."))
         self.load_props()
 
     def _act(self, menu, text, fn, key=None) -> QAction:
-        a = QAction(text, self)
+        a = QAction(tr_(text), self)
         a.triggered.connect(lambda _=False: fn())
         if key:
             a.setShortcut(QKeySequence(key))
@@ -1189,11 +1192,11 @@ class DesignWindow(QMainWindow):
             self.what.setText({"rect": "Rectangle", "ellipse": "Ellipse", "text": "Text", "line": "Line",
                                "image": "Picture", "instance": "Component copy"}[e.kind])
         elif sel:
-            self.what.setText(f"{len(sel)} selected")
+            self.what.setText(tr_("{sel} selected", sel=len(sel)))
         elif s:
-            self.what.setText("Component" if s.is_component else "Screen")
+            self.what.setText(tr_("Component") if s.is_component else tr_("Screen"))
         else:
-            self.what.setText("Nothing selected")
+            self.what.setText(tr_("Nothing selected"))
         self.name_edit.setEnabled(target is not None)
         self.name_edit.setText(target.name if target is not None else "")
         self.device.setEnabled(e is None and s is not None and not sel)
@@ -1243,8 +1246,8 @@ class DesignWindow(QMainWindow):
         self.over_box.setVisible(bool(e and e.kind == "instance"))
         # prototype
         self.link_box.clear()
-        self.link_box.addItem("Nothing", "")
-        self.link_box.addItem("Back to the previous screen", "back")
+        self.link_box.addItem(tr_("Nothing"), "")
+        self.link_box.addItem(tr_("Back to the previous screen"), "back")
         for o in self.doc.screens_only():
             if not s or o.id != s.id:
                 self.link_box.addItem(o.name, o.id)
@@ -1312,7 +1315,7 @@ class DesignWindow(QMainWindow):
         bb = dlg.findChild(QDialogButtonBox)
         cleared = []
         if bb and key != "colour":
-            b = bb.addButton("None", QDialogButtonBox.ResetRole)
+            b = bb.addButton(tr_("None"), QDialogButtonBox.ResetRole)
             b.clicked.connect(lambda: (cleared.append(1), dlg.accept()))
         if dlg.exec():
             val = "" if cleared else dlg.currentColor().name()
@@ -1515,7 +1518,7 @@ class DesignWindow(QMainWindow):
     def rename_layer(self) -> None:
         sel = self.selected()
         if len(sel) == 1:
-            name, ok = QInputDialog.getText(self, "Rename", "Name", text=sel[0].name)
+            name, ok = QInputDialog.getText(self, tr_("Rename"), tr_("Name"), text=sel[0].name)
             if ok and name.strip():
                 sel[0].name = name.strip()
                 self.changed("Rename")
@@ -1523,10 +1526,10 @@ class DesignWindow(QMainWindow):
     def add_picture(self, path: str | None = None) -> D.Element | None:
         s = self.screen()
         if not s:
-            QMessageBox.information(self, APP, "Pick a screen first.")
+            QMessageBox.information(self, APP, tr_("Pick a screen first."))
             return None
         if path is None:
-            path, _ = QFileDialog.getOpenFileName(self, "Add picture", str(Path.home() / "Pictures"),
+            path, _ = QFileDialog.getOpenFileName(self, tr_("Add picture"), str(Path.home() / "Pictures"),
                                                   "Pictures (*.png *.jpg *.jpeg *.webp *.svg *.bmp *.gif)")
             if not path:
                 return None
@@ -1549,7 +1552,7 @@ class DesignWindow(QMainWindow):
         s = self.screen()
         sel = self.selected()
         if not s or not sel:
-            QMessageBox.information(self, APP, "Select the parts that make up the component first.")
+            QMessageBox.information(self, APP, tr_("Select the parts that make up the component first."))
             return
         name = sel[0].name if len(sel) == 1 else "Component"
         try:
@@ -1560,8 +1563,7 @@ class DesignWindow(QMainWindow):
         self.changed("Make component")
         self.select_elements(s, [inst])
         self.tabs.setCurrentIndex(2)
-        self.statusBar().showMessage(f"Made the component \"{comp.name}\". Change its main copy and every copy "
-                                     "follows.", 6000)
+        self.statusBar().showMessage(tr_("Made the component \"{comp_name}\". Change its main copy and every copy follows.", comp_name=comp.name), 6000)
 
     def insert_component(self, cid: str) -> None:
         s = self.screen()
@@ -1622,7 +1624,7 @@ class DesignWindow(QMainWindow):
         s = self.screen()
         if not s:
             return
-        name, ok = QInputDialog.getText(self, "Rename screen", "Name", text=s.name)
+        name, ok = QInputDialog.getText(self, tr_("Rename screen"), tr_("Name"), text=s.name)
         if ok and name.strip():
             s.name = name.strip()
             self.changed("Rename")
@@ -1633,8 +1635,7 @@ class DesignWindow(QMainWindow):
         if not s:
             return
         used = sum(1 for o in self.doc.screens for e in o.elements if e.component == s.id or e.link == s.id)
-        if used and QMessageBox.question(self, APP, f"\"{s.name}\" is used {used} time(s) (copies or links). "
-                                         "Delete it anyway?") != QMessageBox.Yes:
+        if used and QMessageBox.question(self, APP, tr_("\"{s_name}\" is used {used} time(s) (copies or links). Delete it anyway?", s_name=s.name, used=used)) != QMessageBox.Yes:
             return
         self.doc.remove_screen(s)
         self.select_screen(None)
@@ -1647,7 +1648,7 @@ class DesignWindow(QMainWindow):
         if not s or s.is_component:
             start = self.doc.home
         if not self.doc.screen(start):
-            QMessageBox.information(self, APP, "Make a screen first.")
+            QMessageBox.information(self, APP, tr_("Make a screen first."))
             return None
         dlg = PreviewWindow(self, self.doc, start)
         dlg.setModal(False)
@@ -1698,7 +1699,7 @@ class DesignWindow(QMainWindow):
     def ok_to_leave(self) -> bool:
         if not self.modified:
             return True
-        r = QMessageBox.question(self, APP, "Save changes first?", QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
+        r = QMessageBox.question(self, APP, tr_("Save changes first?"), QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
         if r == QMessageBox.Save:
             return self.save()
         return r == QMessageBox.Discard
@@ -1726,7 +1727,7 @@ class DesignWindow(QMainWindow):
     def open_dialog(self) -> None:
         if not self.ok_to_leave():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Open", str(Path.home() / "Documents"), "Future Design (*.mydesign)")
+        path, _ = QFileDialog.getOpenFileName(self, tr_("Open"), str(Path.home() / "Documents"), "Future Design (*.mydesign)")
         if path:
             self.open_file(path)
 
@@ -1743,7 +1744,7 @@ class DesignWindow(QMainWindow):
 
     def save_as(self) -> bool:
         stem = self.path.stem if self.path else "Design"
-        path, _ = QFileDialog.getSaveFileName(self, "Save as", str(Path.home() / "Documents" / (stem + ".mydesign")),
+        path, _ = QFileDialog.getSaveFileName(self, tr_("Save as"), str(Path.home() / "Documents" / (stem + ".mydesign")),
                                               "Future Design (*.mydesign)")
         if not path:
             return False
@@ -1755,12 +1756,12 @@ class DesignWindow(QMainWindow):
         try:
             self.doc.save(path)
         except OSError as e:
-            QMessageBox.warning(self, APP, f"Couldn't save: {e}")
+            QMessageBox.warning(self, APP, tr_("Couldn't save: {x}", x=e))
             return False
         self.path = path
         self.modified = False
         self.update_title()
-        self.statusBar().showMessage(f"Saved {path.name}", 4000)
+        self.statusBar().showMessage(tr_("Saved {name}", name=path.name), 4000)
         return True
 
     def export_dialog(self) -> None:
@@ -1773,12 +1774,12 @@ class DesignWindow(QMainWindow):
                                                       else list(self.doc.screens))
         fmt = dlg.fmt.currentIndex()
         if fmt == 4:
-            path, _ = QFileDialog.getSaveFileName(self, "Export PDF", str(Path.home() / "Documents" /
+            path, _ = QFileDialog.getSaveFileName(self, tr_("Export PDF"), str(Path.home() / "Documents" /
                                                   ((self.path.stem if self.path else "Design") + ".pdf")), "PDF (*.pdf)")
             if path:
                 self.export_to(path, screens, "pdf")
             return
-        folder = QFileDialog.getExistingDirectory(self, "Export into this folder", str(Path.home() / "Pictures"))
+        folder = QFileDialog.getExistingDirectory(self, tr_("Export into this folder"), str(Path.home() / "Pictures"))
         if folder:
             self.export_to(folder, screens, ["png1", "png2", "png3", "svg"][fmt])
 
@@ -1803,9 +1804,9 @@ class DesignWindow(QMainWindow):
                         k = int(fmt[-1])
                         out.append(self.doc.export_png(s, folder / (f"{name}@{k}x.png" if k > 1 else f"{name}.png"), k))
         except (D.DesignError, OSError) as e:
-            QMessageBox.warning(self, APP, f"Couldn't export: {e}")
+            QMessageBox.warning(self, APP, tr_("Couldn't export: {x}", x=e))
             return []
-        self.statusBar().showMessage(f"Exported {len(out)} file{'s' if len(out) != 1 else ''}", 6000)
+        self.statusBar().showMessage(tr_("Exported {out} file{s_if_out_1_else}", out=len(out), s_if_out_1_else='s' if len(out) != 1 else ''), 6000)
         return out
 
     def closeEvent(self, e) -> None:

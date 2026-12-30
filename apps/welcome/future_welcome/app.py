@@ -1,25 +1,29 @@
-"""Future Welcome: the first-run setup of Future OS."""
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+"""Future Welcome: the first-run setup of FutureOS New Dawn."""
 from __future__ import annotations
 
 import os
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPixmap, QRadialGradient
-from PySide6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPixmap, QRadialGradient
+from PySide6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout, QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QProgressBar, QPushButton,
-                               QStackedWidget, QVBoxLayout, QWidget)
+                               QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import system, theme
+import future_lang as LANG
+from future_lang import tr
 
 STEPS = ["Hello", "Look", "Wi-Fi", "Privacy", "From Windows", "Safety", "Assistant", "Ready"]
 
 
 def sunrise(size: int, accent: str = "#f26b3a") -> QPixmap:
-    """The Future OS sunrise mark, drawn so it scales cleanly."""
+    """The FutureOS New Dawn sunrise mark, drawn so it scales cleanly."""
     pm = QPixmap(size, size)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
@@ -49,7 +53,7 @@ def sunrise(size: int, accent: str = "#f26b3a") -> QPixmap:
 
 
 def label(text: str, role: str | None = None, wrap: bool = True) -> QLabel:
-    lb = QLabel(text)
+    lb = QLabel(tr(text))
     lb.setWordWrap(wrap)
     if role:
         lb.setProperty("role", role)
@@ -152,7 +156,7 @@ class Welcome(QMainWindow):
         self.items: list[system.Item] = []
         self.copy_result: dict | None = None
         self.thread = None
-        self.setWindowTitle("Welcome to Future OS")
+        self.setWindowTitle(tr("Welcome to FutureOS New Dawn"))
         self.build()
         self.restyle()
         self.go(0)
@@ -165,27 +169,36 @@ class Welcome(QMainWindow):
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(0)
         self.rail = QFrame(objectName="rail")
-        self.rail.setFixedWidth(230)
+        self.rail.setMinimumWidth(230)
+        self.rail.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)            # wider where the words are longer
         rl = QVBoxLayout(self.rail)
         rl.setContentsMargins(22, 26, 18, 22)
         self.logo = QLabel()
         rl.addWidget(self.logo)
-        brand = QLabel("Future OS")
+        brand = QLabel(tr("FutureOS New Dawn"))
         brand.setStyleSheet("font-size:18px; font-weight:700; color:white;")
         rl.addWidget(brand)
         rl.addSpacing(22)
         self.step_labels = []
         for i, s in enumerate(STEPS):
-            lb = QLabel(s)
+            lb = QLabel(tr(s))
             self.step_labels.append(lb)
             rl.addWidget(lb)
+        if QApplication.layoutDirection() == Qt.RightToLeft:
+            for lb in (brand, *self.step_labels):               # Latin words too, among the Arabic ones
+                lb.setAlignment(Qt.AlignRight | Qt.AlignAbsolute | Qt.AlignVCenter)
         rl.addStretch()
-        self.skip_all = QPushButton("Skip setup")
+        self.skip_all = QPushButton(tr("Skip setup"))
         self.skip_all.setProperty("role", "link")
         self.skip_all.setStyleSheet("QPushButton { color:#c9cfdb; }"
                                     " QPushButton:focus { border:2px dotted #ffffff; border-radius:6px; }")
         self.skip_all.clicked.connect(self.skip_setup)
         rl.addWidget(self.skip_all, 0, Qt.AlignLeft)
+        self.maker = QLabel(tr("Designed by Toparma Ltd") + "\n© 2026 Toparma Ltd")
+        self.maker.setWordWrap(True)
+        self.maker.setStyleSheet("font-size:11px; color:#c9cfdb;")
+        rl.addSpacing(8)
+        rl.addWidget(self.maker)
         h.addWidget(self.rail)
 
         right = QVBoxLayout()
@@ -196,12 +209,13 @@ class Welcome(QMainWindow):
         for pg in self.pages:
             self.stack.addWidget(pg)
         right.addWidget(self.stack, 1)
+        right.addSpacing(14)
         nav = QHBoxLayout()
-        self.back = QPushButton("Back")
+        self.back = QPushButton(tr("Back"))
         self.back.clicked.connect(lambda: self.go(self.stack.currentIndex() - 1))
         self.dots = QLabel()
         self.dots.setProperty("role", "muted")
-        self.next = QPushButton("Next")
+        self.next = QPushButton(tr("Next"))
         self.next.setProperty("role", "primary")
         self.next.clicked.connect(self.forward)
         nav.addWidget(self.back)
@@ -231,16 +245,17 @@ class Welcome(QMainWindow):
                                  f" background:{self.look.accent_hex};")
             else:
                 lb.setStyleSheet(f"color:{'#ffffff' if i < cur else '#9aa5b8'}; padding:7px 10px;")
-                lb.setText(("\u2713  " if i < cur else "") + STEPS[i])
-            if i == cur:
-                lb.setText(STEPS[i])
+            lb.setText(("\u2713  " if i < cur else "") + tr(STEPS[i]))
 
     def go(self, i: int) -> None:
         i = max(0, min(i, len(self.pages) - 1))
         self.stack.setCurrentIndex(i)
         self.back.setVisible(i > 0)
-        self.next.setText({0: "Let's go", len(STEPS) - 1: "Start using Future OS"}.get(i, "Next"))
-        self.dots.setText(f"Step {i + 1} of {len(STEPS)}")
+        self.next.setText({0: tr("Let's go"), len(STEPS) - 1: tr("Start using FutureOS New Dawn")}.get(i, tr("Next")))
+        bold = QFont(self.next.font())
+        bold.setBold(True)
+        self.next.setMinimumWidth(QFontMetrics(bold).horizontalAdvance(self.next.text()) + 48)
+        self.dots.setText(tr("Step {i_1} of {steps}", i_1=i + 1, steps=len(STEPS)))
         self.skip_all.setVisible(i < len(STEPS) - 1)
         self.paint_steps()
         enter = getattr(self, f"enter_{i}", None)
@@ -269,10 +284,10 @@ class Welcome(QMainWindow):
         """Skipping is one click from anywhere, so check first (Enter answers No)."""
         if not getattr(self, "testing", False):
             box = QMessageBox(QMessageBox.Question, "Skip setup?",
-                              "Skip the rest of setup? Future OS keeps its standard settings, and you can "
+                              "Skip the rest of setup? FutureOS New Dawn keeps its standard settings, and you can "
                               "open Welcome again from the app menu at any time.", parent=self)
-            skip = box.addButton("Skip setup", QMessageBox.AcceptRole)
-            box.setDefaultButton(box.addButton("Keep going", QMessageBox.RejectRole))
+            skip = box.addButton(tr("Skip setup"), QMessageBox.AcceptRole)
+            box.setDefaultButton(box.addButton(tr("Keep going"), QMessageBox.RejectRole))
             box.exec()
             if box.clickedButton() is not skip:
                 return
@@ -308,15 +323,60 @@ class Welcome(QMainWindow):
         self.hello_art = art
         v.addWidget(art, 0, Qt.AlignHCenter)
         v.addSpacing(18)
-        t = label("Welcome to Future OS", "title")
+        t = label("Welcome to FutureOS New Dawn", "title")
         t.setAlignment(Qt.AlignCenter)
         s = label("Let's make it yours. Setup takes about three minutes, and you can change everything later in Settings.",
                   "subtitle")
         s.setAlignment(Qt.AlignCenter)
         v.addWidget(t)
         v.addWidget(s)
+        v.addSpacing(20)
+        self.language = QComboBox()
+        self.language.setAccessibleName(tr("Language"))
+        for x in LANG.languages():
+            self.language.addItem("\U0001f310  " + (x["own"] if x["own"] == x["english"] else f"{x['own']}  ({x['english']})"), x["code"])
+        self.language.setCurrentIndex(max(0, self.language.findData(LANG.chosen())))
+        self.language.activated.connect(self.pick_language)
+        v.addWidget(self.language, 0, Qt.AlignHCenter)
+        self.language_msg = label("", "muted")
+        self.language_msg.setAlignment(Qt.AlignCenter)
+        v.addWidget(self.language_msg)
         v.addStretch()
         return w
+
+    def pick_language(self, _i: int = 0) -> None:
+        """Asks for the password in the background, then starts Welcome again in the new language."""
+        code = self.language.currentData()
+        if code == LANG.chosen():
+            return
+        self.setEnabled(False)
+        self.language_msg.setText(tr("Waiting for your password in the box that just opened…"))
+        box: dict = {}
+
+        def work() -> None:
+            try:
+                box["ok"] = LANG.choose(code, False, None if not getattr(self, "testing", False) else lambda cmd: self.r.run(cmd)[0])
+            except (OSError, ValueError):
+                box["ok"] = False
+        t = threading.Thread(target=work, daemon=True)
+        t.start()
+
+        def look() -> None:
+            if t.is_alive():
+                QTimer.singleShot(150, look)
+                return
+            self.setEnabled(True)
+            if not box.get("ok"):
+                self.language.setCurrentIndex(max(0, self.language.findData(LANG.chosen())))
+                self.language_msg.setText(tr("The language was not changed."))
+                return
+            here = LANG.catalogue(code)
+            env = {**os.environ, "LANG": f"{code}.UTF-8", "LANGUAGE": here if here.startswith("en") else f"{here}:en_GB"}
+            env.pop("LC_ALL", None)
+            if not getattr(self, "testing", False):
+                subprocess.Popen([sys.executable, *sys.argv], env=env, start_new_session=True)
+            self.close()
+        look()
 
     # ----- 2 look -----
     def page_look(self) -> QWidget:
@@ -331,7 +391,7 @@ class Welcome(QMainWindow):
             self.previews.append(pv)
             cl.addWidget(pv, 0, Qt.AlignHCenter)
             cl.addWidget(label(name), 0, Qt.AlignHCenter)
-            card.setAccessibleName(f"{name} mode")
+            card.setAccessibleName(tr("{name} mode", name=name))
             card.clicked.connect(lambda m=mode: self.set_mode(m))
             self.mode_cards[mode] = card
             row.addWidget(card)
@@ -344,8 +404,8 @@ class Welcome(QMainWindow):
         for name, hexv in theme.ACCENTS.items():
             b = QPushButton()
             b.setFixedSize(40, 40)
-            b.setToolTip(name)
-            b.setAccessibleName(f"{name} accent colour")
+            b.setToolTip(tr(name))
+            b.setAccessibleName(tr("{name} accent colour", name=name))
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(lambda _=False, n=name: self.set_accent(n))
@@ -412,7 +472,7 @@ class Welcome(QMainWindow):
     def leave_1(self) -> None:
         problems = system.apply_look(self.look, self.r)
         if problems:
-            self.statusBar().showMessage("Couldn't change: " + ", ".join(problems), 6000)
+            self.statusBar().showMessage(tr("Couldn't change: ") + ", ".join(problems), 6000)
 
     # ----- 3 wifi -----
     def page_wifi(self) -> QWidget:
@@ -421,12 +481,12 @@ class Welcome(QMainWindow):
         self.nets.currentItemChanged.connect(self.net_chosen)
         v.addWidget(self.nets, 1)
         row = QHBoxLayout()
-        self.wifi_pw = QLineEdit(echoMode=QLineEdit.Password, placeholderText="Wi-Fi password")
+        self.wifi_pw = QLineEdit(echoMode=QLineEdit.Password, placeholderText=tr("Wi-Fi password"))
         self.wifi_pw.returnPressed.connect(self.connect_wifi)
-        self.wifi_go = QPushButton("Connect")
+        self.wifi_go = QPushButton(tr("Connect"))
         self.wifi_go.setProperty("role", "primary")
         self.wifi_go.clicked.connect(self.connect_wifi)
-        rescan = QPushButton("Look again")
+        rescan = QPushButton(tr("Look again"))
         rescan.clicked.connect(self.enter_2)
         row.addWidget(self.wifi_pw, 1)
         row.addWidget(self.wifi_go)
@@ -440,18 +500,18 @@ class Welcome(QMainWindow):
         self.nets.clear()
         nets = system.wifi_networks(self.r)
         if nets is None:
-            self.wifi_msg.setText("No Wi-Fi here. If you use a network cable, you're already connected.")
+            self.wifi_msg.setText(tr("No Wi-Fi here. If you use a network cable, you're already connected."))
             self.wifi_pw.setEnabled(False)
             self.wifi_go.setEnabled(False)
             return
         for n in nets:
             bars = "\u2582\u2584\u2586\u2588"[: max(1, min(4, n.signal // 25 + 1))]
             it = QListWidgetItem(f"{bars}   {n.ssid}" + ("   \U0001f512" if n.secure else "") +
-                                 ("   \u2014 connected" if n.active else ""))
+                                 (tr("   \u2014 connected") if n.active else ""))
             it.setData(Qt.UserRole, n)
             self.nets.addItem(it)
-        self.wifi_msg.setText("Connected." if any(n.active for n in nets) else
-                              ("Choose your network." if nets else "No networks found. Try Look again."))
+        self.wifi_msg.setText(tr("Connected.") if any(n.active for n in nets) else
+                              (tr("Choose your network.") if nets else tr("No networks found. Try Look again.")))
 
     def net_chosen(self, it) -> None:
         n = it.data(Qt.UserRole) if it else None
@@ -465,7 +525,7 @@ class Welcome(QMainWindow):
         n = it.data(Qt.UserRole) if it else None
         if not n:
             return False
-        self.wifi_msg.setText(f"Connecting to {n.ssid}\u2026")
+        self.wifi_msg.setText(tr("Connecting to {n_ssid}…", n_ssid=n.ssid))
         QApplication.processEvents()
         ok, msg = system.wifi_connect(n.ssid, self.wifi_pw.text(), self.r)
         self.wifi_pw.clear()
@@ -476,10 +536,10 @@ class Welcome(QMainWindow):
 
     # ----- 4 privacy -----
     def page_privacy(self) -> QWidget:
-        w, v = self.page("Your privacy", "Future OS doesn't track you or show ads. These are the only choices to make.")
-        self.cb_crash = QCheckBox("Send anonymous crash reports to help fix problems")
-        self.cb_recent = QCheckBox("Remember recently opened files, for quick access")
-        self.cb_cloud = QCheckBox("Let the assistant use online AI when you add a key (it's offline otherwise)")
+        w, v = self.page("Your privacy", "FutureOS New Dawn doesn't track you or show ads. These are the only choices to make.")
+        self.cb_crash = QCheckBox(tr("Send anonymous crash reports to help fix problems"))
+        self.cb_recent = QCheckBox(tr("Remember recently opened files, for quick access"))
+        self.cb_cloud = QCheckBox(tr("Let the assistant use online AI when you add a key (it's offline otherwise)"))
         notes = ["Off by default. Reports never include your files.", "Kept only on this PC.",
                  "Offline answers stay on this PC. Online AI sends your question to the provider you choose."]
         for cb, note in zip((self.cb_crash, self.cb_recent, self.cb_cloud), notes):
@@ -506,7 +566,7 @@ class Welcome(QMainWindow):
     # ----- 5 from windows -----
     def page_windows(self) -> QWidget:
         w, v = self.page("Bring your things from Windows",
-                         "If Windows is on this PC, or on a drive you've plugged in, Future OS can copy your files and "
+                         "If Windows is on this PC, or on a drive you've plugged in, FutureOS New Dawn can copy your files and "
                          "browser bookmarks. Windows itself is never changed.")
         self.win_status = label("", "muted")
         v.addWidget(self.win_status)
@@ -518,10 +578,10 @@ class Welcome(QMainWindow):
         self.win_items.itemChanged.connect(self.item_toggled)
         v.addWidget(self.win_items, 1)
         row = QHBoxLayout()
-        self.win_copy = QPushButton("Copy to Future OS")
+        self.win_copy = QPushButton(tr("Copy to FutureOS New Dawn"))
         self.win_copy.setProperty("role", "primary")
         self.win_copy.clicked.connect(self.start_copy)
-        self.win_find = QPushButton("Look for Windows")
+        self.win_find = QPushButton(tr("Look for Windows"))
         self.win_find.clicked.connect(self.find_windows)
         self.win_bar = QProgressBar()
         self.win_bar.setRange(0, 1000)
@@ -550,15 +610,15 @@ class Welcome(QMainWindow):
         self.win_items.clear()
         users = [u for root in roots for u in system.windows_users(root)]
         for u in users:
-            it = QListWidgetItem(f"\U0001f464  {u.name}   on {u.parent.parent}")
+            it = QListWidgetItem(tr("👤  {u_name}   on {u_parent_parent}", u_name=u.name, u_parent_parent=u.parent.parent))
             it.setData(Qt.UserRole, u)
             self.win_users.addItem(it)
         found = bool(users)
         self.win_users.setVisible(found)
         self.win_items.setVisible(found)
         self.win_copy.setVisible(found)
-        self.win_status.setText("Choose your Windows account, then tick what to bring over." if found else
-                                "No Windows found. Plug in your old drive and press Look for Windows, or press Next to skip.")
+        self.win_status.setText(tr("Choose your Windows account, then tick what to bring over.") if found else
+                                tr("No Windows found. Plug in your old drive and press Look for Windows, or press Next to skip."))
         if found:
             self.win_users.setCurrentRow(0)
 
@@ -579,7 +639,7 @@ class Welcome(QMainWindow):
         free = shutil.disk_usage(base).free
         need = sum(i.size for i in self.items if i.chosen and "bookmarks" not in i.name)
         if need > free:
-            self.win_status.setText(f"These need {need / 2**30:.1f} GB but there's {free / 2**30:.1f} GB free. Untick some.")
+            self.win_status.setText(tr("These need {need_2_30:.1f} GB but there's {free_2_30:.1f} GB free. Untick some.", need_2_30=need / 2 ** 30, free_2_30=free / 2 ** 30))
 
     def item_toggled(self, it) -> None:
         self.items[self.win_items.row(it)].chosen = it.checkState() == Qt.Checked
@@ -603,14 +663,14 @@ class Welcome(QMainWindow):
 
     def copy_progress(self, f: float, name: str) -> None:
         self.win_bar.setValue(int(f * 1000))
-        self.win_status.setText(f"Copying {name}")
+        self.win_status.setText(tr("Copying {name}", name=name))
 
     def copy_done(self, res: dict) -> None:
         self.copy_result = res
         self.win_bar.setValue(1000)
         self.next.setEnabled(True)
         self.win_copy.setEnabled(True)
-        msg = f"Done: {res['copied']} files copied"
+        msg = tr("Done: {res_copied} files copied", res_copied=res['copied'])
         if res["skipped"]:
             msg += f", {res['skipped']} already here"
         if res["bookmarks"]:
@@ -624,17 +684,17 @@ class Welcome(QMainWindow):
     # ----- 6 safety -----
     def page_safety(self) -> QWidget:
         w, v = self.page("Stay safe without thinking about it", "Recommended settings are already on.")
-        self.cb_updates = QCheckBox("Install security updates automatically")
-        self.cb_scan = QCheckBox("Scan for viruses once a week, quietly in the background")
+        self.cb_updates = QCheckBox(tr("Install security updates automatically"))
+        self.cb_scan = QCheckBox(tr("Scan for viruses once a week, quietly in the background"))
         for cb, note in ((self.cb_updates, "Asks for your password once to switch this on."),
-                         (self.cb_scan, "Future Shield also checks new downloads and USB drives as they arrive.")):
+                         (self.cb_scan, "Future Shield also checks files in your home folder and on USB drives as you open them.")):
             v.addWidget(cb)
             n = label(note, "muted")
             n.setContentsMargins(32, 0, 0, 8)
             v.addWidget(n)
         v.addSpacing(8)
         v.addWidget(label("Firewall: on. Incoming connections are blocked.", "muted"))
-        v.addWidget(label("Disk encryption: chosen when Future OS was installed.", "muted"))
+        v.addWidget(label("Disk encryption: chosen when FutureOS New Dawn was installed.", "muted"))
         self.safety_msg = label("", "muted")
         v.addWidget(self.safety_msg)
         v.addStretch()
@@ -659,10 +719,10 @@ class Welcome(QMainWindow):
         # pkexec waits for the password box: run it in the background so the window keeps responding
         self.next.setEnabled(False)
         self.back.setEnabled(False)
-        self.safety_msg.setText("Waiting for your password in the box that just opened…")
+        self.safety_msg.setText(tr("Waiting for your password in the box that just opened…"))
         QTimer.singleShot(15000, lambda: self.stack.currentIndex() == 5 and not self.next.isEnabled() and
-                          self.safety_msg.setText("Waiting for your password… Can't see the box? Press Alt+Tab "
-                                                  "and choose the box with the padlock."))
+                          self.safety_msg.setText(tr("Waiting for your password… Can't see the box? Press Alt+Tab "
+                                                  "and choose the box with the padlock.")))
         self._safety = QThread(self)
         self._safety_worker = SafetyWorker(self.choices, self.r)
         self._safety_worker.moveToThread(self._safety)
@@ -679,8 +739,8 @@ class Welcome(QMainWindow):
             # say so instead of moving on as if it worked; the next Next carries on without it
             self.safety_done = [d for d in done if d != system.CANCELLED]
             self._safety_skip = True
-            self.safety_msg.setText("The password box was closed, so automatic updates were not changed. "
-                                    "Press Next to carry on without them, or Back and Next to try again.")
+            self.safety_msg.setText(tr("The password box was closed, so automatic updates were not changed. "
+                                    "Press Next to carry on without them, or Back and Next to try again."))
             self.next.setFocus(Qt.TabFocusReason)
             return
         self.safety_done = [d for d in done if d != system.CANCELLED]
@@ -706,7 +766,7 @@ class Welcome(QMainWindow):
             cl.addWidget(label(d, "muted"))
             grid.addWidget(card, 0, i)
         v.addLayout(grid)
-        open_btn = QPushButton("Open Ultron")
+        open_btn = QPushButton(tr("Open Ultron"))
         open_btn.clicked.connect(lambda: self.launch(["future-orb", "--open"]))
         v.addSpacing(8)
         v.addWidget(open_btn, 0, Qt.AlignLeft)
@@ -738,14 +798,14 @@ class Welcome(QMainWindow):
         v.addSpacing(8)
         v.addWidget(self.summary)
         v.addStretch()
-        self.cb_again = QCheckBox("Show this welcome next time I sign in")
+        self.cb_again = QCheckBox(tr("Show this welcome next time I sign in"))
         v.addWidget(self.cb_again)
         return w
 
     def enter_7(self) -> None:
-        lines = [f"Look: {self.look.mode}, {self.look.accent}"]
+        lines = [tr("Look: {look_mode}, {look_accent}", look_mode=tr(self.look.mode.capitalize()), look_accent=tr(self.look.accent))]
         if self.copy_result:
-            lines.append(f"From Windows: {self.copy_result['copied']} files, {self.copy_result['bookmarks']} bookmarks")
+            lines.append(tr("From Windows: {x} files, {x2} bookmarks", x=self.copy_result['copied'], x2=self.copy_result['bookmarks']))
         lines += getattr(self, "safety_done", [])
         self.summary.setText("   \u00b7   ".join(lines))
 

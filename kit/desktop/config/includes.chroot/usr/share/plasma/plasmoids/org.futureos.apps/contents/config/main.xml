@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+ <kcfgfile name=""/>
+ <group name="General">
+  <entry name="launchers" type="StringList">
+   <default>applications:future-control.desktop,applications:org.kde.discover.desktop,preferred://filemanager,preferred://browser,applications:future-ultron-chat.desktop</default>
+  </entry>
+  <entry name="showNames" type="Bool"><default>true</default></entry>
+ </group>
+</kcfg>

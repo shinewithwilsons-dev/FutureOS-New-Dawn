@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Track changes: insertions are underlined in blue, deletions are struck
 through in red until someone accepts or rejects them."""
 from __future__ import annotations

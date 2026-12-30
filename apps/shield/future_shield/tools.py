@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Removal tools that run as the user, plus history, settings and the scheduled scan."""
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from future_lang import tr
 
 
 def _xdg(var: str, default: str) -> Path:
@@ -267,7 +269,7 @@ def _localised_name(root: Path, key: str, locale: str) -> str:
 def remove_extension(ext: Extension, policy_ids: set[str] | None = None) -> None:
     """Delete an unpacked/installed extension folder (the browser must be closed)."""
     if policy_ids and ext.id in policy_ids:
-        raise RuntimeError("This extension is installed by Future OS policy and cannot be removed here.")
+        raise RuntimeError(tr("This extension is installed by FutureOS New Dawn policy and cannot be removed here."))
     shutil.rmtree(ext.path)
 
 
@@ -517,7 +519,7 @@ def neutralise_shell_line(finding: Finding) -> None:
     lines = f.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
     i = finding.ref["line"] - 1
     if i >= len(lines) or lines[i].rstrip("\r\n") != finding.ref["text"]:
-        raise RuntimeError("The file has changed since the check; run it again.")
+        raise RuntimeError(tr("The file has changed since the check; run it again."))
     shutil.copy2(f, f.with_name(f.name + ".future-shield-backup"))
     lines[i] = "# disabled by Future Shield: " + lines[i]
     f.write_text("".join(lines), encoding="utf-8")

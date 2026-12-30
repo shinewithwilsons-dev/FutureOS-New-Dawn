@@ -1,10 +1,11 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Installed programs: list them, and remove the ones that are safe to remove.
 
 Three kinds of program show up in the app menu:
   deb      installed with the system's package manager (apt); removed through future-control-helper
   flatpak  installed from Flathub (Discover); removed with flatpak itself, as the user
   windows  installed into Wine; removed with Wine's own uninstaller
-Programs that are part of Future OS itself (the desktop, our own apps, the browser, Shield) are shown but
+Programs that are part of FutureOS New Dawn itself (the desktop, our own apps, the browser, Shield) are shown but
 can't be removed here, so nobody can uninstall their own desktop by accident.
 """
 from __future__ import annotations
@@ -20,7 +21,7 @@ from .system import Runner, helper_cmd
 PKG = re.compile(r"^[a-z0-9][a-z0-9+.-]{1,80}$")
 FLATPAK_ID = re.compile(r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){2,}$")
 
-# Never removable here: the desktop, login, networking, sound, installer and Future OS's own parts.
+# Never removable here: the desktop, login, networking, sound, installer and FutureOS New Dawn's own parts.
 PROTECTED = {
     "plasma-desktop", "plasma-workspace", "kwin-wayland", "kwin-x11", "sddm", "systemsettings", "dolphin",
     "konsole", "plasma-discover", "network-manager", "plasma-nm", "pipewire", "wireplumber", "pulseaudio",
@@ -56,8 +57,8 @@ class App:
     @property
     def kind_label(self) -> str:
         if self.protected:
-            return "Part of Future OS"
-        return {"deb": "App", "flatpak": "App from Flathub", "windows": "Windows program"}.get(self.kind, "Part of Future OS")
+            return "Part of FutureOS New Dawn"
+        return {"deb": "App", "flatpak": "App from Flathub", "windows": "Windows program"}.get(self.kind, "Part of FutureOS New Dawn")
 
     @property
     def removable(self) -> bool:
@@ -188,14 +189,14 @@ def installed_apps(r: Runner, dirs: list[Path] | None = None) -> list[App]:
 def removal_preview(r: Runner, package: str) -> tuple[bool, list[str], str]:
     """What apt would remove with this package, without changing anything. (ok, packages, reason)"""
     if not PKG.match(package) or is_protected(package):
-        return False, [], "This is part of Future OS and can't be removed here."
+        return False, [], "This is part of FutureOS New Dawn and can't be removed here."
     code, out = r.run(["apt-get", "-s", "remove", package], timeout=120)
     gone = re.findall(r"^Remv (\S+)", out, re.M)
     if code != 0 or not gone:
         return False, [], "The package manager couldn't work out what to remove.\n\n" + out[-400:]
     risky = [p for p in gone if is_protected(p)]
     if risky:
-        return False, gone, ("Removing this would also remove parts of Future OS (" + ", ".join(risky[:4]) +
+        return False, gone, ("Removing this would also remove parts of FutureOS New Dawn (" + ", ".join(risky[:4]) +
                              "), so it isn't allowed here.")
     return True, gone, ""
 

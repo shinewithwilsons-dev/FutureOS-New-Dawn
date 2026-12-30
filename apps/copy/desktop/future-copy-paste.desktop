@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Service
+MimeType=inode/directory;
+Actions=futurePaste;futureUndo
+X-KDE-Priority=TopLevel
+X-KDE-Protocols=file
+X-KDE-RequiredNumberOfUrls=1
+
+[Desktop Action futurePaste]
+Name=Paste here with Future Copy
+Icon=future-copy
+Exec=future-copy-window paste %f
+
+[Desktop Action futureUndo]
+Name=Undo last Future Copy
+Icon=edit-undo
+Exec=future-copy-window undo

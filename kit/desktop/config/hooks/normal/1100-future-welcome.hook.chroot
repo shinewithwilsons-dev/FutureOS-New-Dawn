@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 # Future Welcome: first-run setup (look, Wi-Fi, privacy, files from Windows, safety, assistant).
 set -e
 /opt/future-apps/venv/bin/pip install --no-cache-dir /opt/future-welcome
@@ -6,10 +7,10 @@ ln -sf /opt/future-apps/venv/bin/future-welcome /usr/local/bin/future-welcome
 cat > /usr/share/applications/future-welcome.desktop <<DESK
 [Desktop Entry]
 Type=Application
-Name=Welcome to Future OS
+Name=Welcome to FutureOS New Dawn
 Comment=Set your look, Wi-Fi and privacy, and bring your files from Windows
 Exec=future-welcome
-Icon=preferences-desktop-theme
+Icon=future-welcome
 Categories=Settings;System;
 Keywords=setup;welcome;windows;import;theme;
 DESK

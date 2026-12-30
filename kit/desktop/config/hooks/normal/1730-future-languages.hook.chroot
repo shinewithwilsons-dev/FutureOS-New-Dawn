@@ -1,0 +1,30 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# 0.7.1: the Future apps' translations (.ts to .qm), before 9950 removes the Qt tools.
+set -e
+PY=/opt/future-apps/venv/bin/python
+L=$("$PY" -c 'import PySide6, pathlib; print(next(pathlib.Path(PySide6.__file__).parent.rglob("lrelease")))')
+chmod +x "$L"
+OUT=/usr/share/future-os/translations; mkdir -p "$OUT"
+for t in /opt/future-lang/ts/*.ts; do
+  "$L" "$t" -qm "$OUT/$(basename "$t" .ts).qm"
+done
+# the slides of the installer, for both of its looks
+for b in futureos futureos-dark; do
+  mkdir -p /etc/calamares/branding/$b/lang
+  for t in /opt/future-lang/installer/*.ts; do
+    n=$(basename "$t" .ts); "$L" "$t" -qm "/etc/calamares/branding/$b/lang/calamares-$b${n#calamares-futureos}.qm"
+  done
+done
+rm -rf /opt/future-lang/ts /opt/future-lang/installer
+for V in /opt/future-apps/venv /opt/future-pilot/venv; do
+  # both sets of apps must find the shared part, and really get Spanish words
+  LANGUAGE=es LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen "$V/bin/python" - <<'P'
+import future_lang as L
+from PySide6.QtCore import QCoreApplication
+a = QCoreApplication([])
+assert L.tr("Save") == "Guardar", (L.tr("Save"), L.language())
+assert len(L.languages()) == 29
+P
+done
+echo "1730: translations: $(ls "$OUT" | tr '\n' ' ')"

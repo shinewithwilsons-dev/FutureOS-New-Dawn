@@ -1,0 +1,5 @@
+Future Fan: notices for third-party software
+
+Future Fan itself is part of FutureOS New Dawn. It uses no packages written by others. Like every Rust program it
+contains the Rust standard library (the Rust Project contributors, MIT or Apache-2.0, https://www.rust-lang.org),
+whose licence texts are in /usr/share/doc/future-copy/THIRD-PARTY-LICENSES.

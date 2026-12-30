@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Calendar's engine: calendars of events stored as standard iCalendar (.ics) files.
 
 Each calendar is one .ics file in ~/.local/share/future-office/calendars/ with
@@ -13,6 +14,7 @@ import secrets
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
+from .i18n import tr
 
 DAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
 FREQS = ("DAILY", "WEEKLY", "MONTHLY", "YEARLY")
@@ -112,14 +114,14 @@ class Repeat:
 
     def describe(self) -> str:
         unit = {"DAILY": "day", "WEEKLY": "week", "MONTHLY": "month", "YEARLY": "year"}[self.freq]
-        s = f"Every {unit}" if self.interval == 1 else f"Every {self.interval} {unit}s"
+        s = tr(f"Every {unit}") if self.interval == 1 else tr("Every {n} " + unit + "s", n=self.interval)       # texts in tools/more-texts.json
         if self.byday and self.freq == "WEEKLY":
             names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-            s += " on " + ", ".join(names[DAYS.index(d)] for d in self.byday)
+            s += tr(" on {days}", days=", ".join(tr(names[DAYS.index(d)]) for d in self.byday))
         if self.count:
-            s += f", {self.count} times"
+            s += tr(", {n} times", n=self.count)
         elif self.until:
-            s += f", until {self.until.strftime('%d %b %Y')}"
+            s += tr(", until {day}", day=self.until.strftime("%d %b %Y"))
         return s
 
 
@@ -264,7 +266,7 @@ class Calendar:
         self.events.remove(ev)
 
     def to_ics(self) -> str:
-        L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Future OS//Future Calendar//EN",
+        L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//FutureOS New Dawn//Future Calendar//EN",
              f"X-WR-CALNAME:{_esc(self.name)}", f"X-FUTURE-COLOUR:{self.colour}"]
         for e in self.events:
             L += e.to_ics()
@@ -378,7 +380,7 @@ def uk_bank_holidays(year: int) -> list[tuple[date, str]]:
 
     out = []
     ny = date(year, 1, 1)
-    out.append((ny + timedelta(days={5: 2, 6: 1}.get(ny.weekday(), 0)), "New Year's Day"))
+    out.append((ny + timedelta(days={5: 2, 6: 1}.get(ny.weekday(), 0)), tr("New Year's Day")))
     e = easter(year)
     out += [(e - timedelta(days=2), "Good Friday"), (e + timedelta(days=1), "Easter Monday"),
             (first_monday(5), "Early May bank holiday"), (last_monday(5), "Spring bank holiday"),
@@ -395,7 +397,7 @@ def uk_bank_holidays(year: int) -> list[tuple[date, str]]:
 
 
 def holiday_calendar(years) -> Calendar:
-    cal = Calendar("UK bank holidays", "#00897b", read_only=True)
+    cal = Calendar(tr("UK bank holidays"), "#00897b", read_only=True)
     for y in years:
         for d, name in uk_bank_holidays(y):
             st = datetime.combine(d, time())
@@ -420,8 +422,8 @@ class Store:
                 except OSError:
                     pass
         if not self.calendars:
-            self.new_calendar("Personal", COLOURS[0])
-            self.new_calendar("Work", COLOURS[1])
+            self.new_calendar(tr("Personal"), COLOURS[0])
+            self.new_calendar(tr("Work"), COLOURS[1])
         y = date.today().year
         self.holidays = holiday_calendar(range(y - 1, y + 3))
 

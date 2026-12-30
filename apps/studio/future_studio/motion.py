@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Motion: animated titles, lower thirds, logo reveals and motion graphics (.mymotion)."""
 from __future__ import annotations
 
@@ -14,6 +15,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
                                QPlainTextEdit, QProgressDialog, QPushButton, QSpinBox, QToolBar, QToolButton,
                                QVBoxLayout, QWidget)
+from .choice import Choice
+from future_lang import tr
 
 APP = "Future Motion"
 ACCENT = "#7c4dff"
@@ -104,7 +107,7 @@ class Viewer(QWidget):
                 p.drawEllipse(pt, 3, 3)
         p.setPen(QColor("#888"))
         p.drawText(QRectF(r.x(), r.bottom() + 2, r.width(), 18), Qt.AlignRight,
-                   f"{c.w} × {c.h} · {c.fps} fps" + ("" if c.bg else " · transparent"))
+                   tr("{c_w} × {c_h} · {c_fps} fps", c_w=c.w, c_h=c.h, c_fps=c.fps) + ("" if c.bg else " · transparent"))
 
     def hit(self, pt: QPointF) -> M.MLayer | None:
         w = self.win
@@ -339,22 +342,22 @@ class Timeline(QWidget):
 class NewDialog(QDialog):
     def __init__(self, parent) -> None:
         super().__init__(parent)
-        self.setWindowTitle("New animation")
+        self.setWindowTitle(tr("New animation"))
         f = QFormLayout(self)
-        self.tpl = QComboBox()
+        self.tpl = Choice()
         for k, label in M.TEMPLATES.items():
             self.tpl.addItem(label, k)
-        f.addRow("Start from", self.tpl)
-        self.size = QComboBox()
+        f.addRow(tr("Start from"), self.tpl)
+        self.size = Choice()
         for label, wh in (("Full HD 1920 × 1080", (1920, 1080)), ("4K 3840 × 2160", (3840, 2160)),
                           ("HD 1280 × 720", (1280, 720)), ("Square 1080 × 1080", (1080, 1080)),
                           ("Vertical 1080 × 1920", (1080, 1920))):
             self.size.addItem(label, wh)
-        f.addRow("Size (blank only)", self.size)
-        self.fps = QComboBox()
+        f.addRow(tr("Size (blank only)"), self.size)
+        self.fps = Choice()
         self.fps.addItems(["24", "25", "30", "50", "60"])
         self.fps.setCurrentText("30")
-        f.addRow("Frames per second", self.fps)
+        f.addRow(tr("Frames per second"), self.fps)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
@@ -402,7 +405,7 @@ class MotionWindow(QMainWindow):
     # ---------------------------------------------------------------- UI
     def _build(self) -> None:
         mb = self.menuBar()
-        fm = mb.addMenu("&File")
+        fm = mb.addMenu(tr("&File"))
         self._act(fm, "New…", self.new_dialog, QKeySequence.New)
         self._act(fm, "Open…", self.open_dialog, QKeySequence.Open)
         self._act(fm, "Save", self.save, QKeySequence.Save)
@@ -412,7 +415,7 @@ class MotionWindow(QMainWindow):
         self._act(fm, "Export this frame as PNG…", self.export_frame)
         fm.addSeparator()
         self._act(fm, "Animation settings…", self.settings_dialog, "Ctrl+K")
-        em = mb.addMenu("&Edit")
+        em = mb.addMenu(tr("&Edit"))
         self._act(em, "Undo", self.undo, QKeySequence.Undo)
         self._act(em, "Redo", self.redo, QKeySequence.Redo)
         em.addSeparator()
@@ -421,16 +424,16 @@ class MotionWindow(QMainWindow):
         self._act(em, "Bring forward", lambda: self.restack(1), "Ctrl+]")
         self._act(em, "Send backward", lambda: self.restack(-1), "Ctrl+[")
         self._act(em, "Split layer at playhead", self.split_layer, "Ctrl+Shift+D")
-        lm = mb.addMenu("&Layer")
+        lm = mb.addMenu(tr("&Layer"))
         for label, kind in (("Text", "text"), ("Rectangle", "rect"), ("Ellipse", "ellipse"), ("Star", "star"),
                             ("Background colour", "solid")):
             self._act(lm, f"New {label.lower()}", lambda k=kind: self.add_layer(k))
         self._act(lm, "New picture…", self.add_picture)
-        am = mb.addMenu("&Animate")
-        inm = am.addMenu("Animate in (at the playhead)")
+        am = mb.addMenu(tr("&Animate"))
+        inm = am.addMenu(tr("Animate in (at the playhead)"))
         for n in M.PRESETS_IN:
             self._act(inm, n, lambda n=n: self.preset(n))
-        outm = am.addMenu("Animate out (ending at the playhead)")
+        outm = am.addMenu(tr("Animate out (ending at the playhead)"))
         for n in M.PRESETS_OUT:
             self._act(outm, n, lambda n=n: self.preset(n))
         am.addSeparator()
@@ -438,7 +441,7 @@ class MotionWindow(QMainWindow):
         self._act(am, "Remove all animation from layer", self.clear_animation)
         self._act(am, "Previous keyframe", lambda: self.jump_key(-1), "J")
         self._act(am, "Next keyframe", lambda: self.jump_key(1), "L")
-        vm = mb.addMenu("&View")
+        vm = mb.addMenu(tr("&View"))
         g = self._act(vm, "Safe-area guides", self.toggle_guides)
         g.setCheckable(True)
         g.setChecked(True)
@@ -451,13 +454,13 @@ class MotionWindow(QMainWindow):
                                ("◯", "Add ellipse", lambda: self.add_layer("ellipse")),
                                ("★", "Add star", lambda: self.add_layer("star")),
                                ("🖼", "Add picture", self.add_picture)):
-            a = QAction(label, self)
-            a.setToolTip(tip)
+            a = QAction(tr(label), self)
+            a.setToolTip(tr(tip))
             a.triggered.connect(fn)
             tb.addAction(a)
         tb.addSeparator()
         self.preset_btn = QToolButton()
-        self.preset_btn.setText("✦ Animate")
+        self.preset_btn.setText(tr("✦ Animate"))
         self.preset_btn.setPopupMode(QToolButton.InstantPopup)
         self.preset_btn.setMenu(am)
         tb.addWidget(self.preset_btn)
@@ -467,7 +470,7 @@ class MotionWindow(QMainWindow):
         self.play_act = self._tb(tb, "▶", "Play / pause (Space)", self.toggle_play, "Space")
         self._tb(tb, "|▶", "Forward one frame (.)", lambda: self.seek(self.t + 1 / self.comp.fps), ".")
         self._tb(tb, "⏭", "End (End)", lambda: self.seek(self.comp.duration), "End")
-        self.loop = QCheckBox("Loop")
+        self.loop = QCheckBox(tr("Loop"))
         self.loop.setChecked(True)
         tb.addWidget(self.loop)
         self.clock = QLabel()
@@ -476,12 +479,12 @@ class MotionWindow(QMainWindow):
         sp = QWidget()
         sp.setSizePolicy(sp.sizePolicy().horizontalPolicy().Expanding, sp.sizePolicy().verticalPolicy())
         tb.addWidget(sp)
-        exp = QPushButton("Export video…")
+        exp = QPushButton(tr("Export video…"))
         exp.setObjectName("primary")
         exp.clicked.connect(self.export_dialog)
         tb.addWidget(exp)
 
-        tl = QDockWidget("Timeline", self)
+        tl = QDockWidget(tr("Timeline"), self)
         tl.setObjectName("timeline")
         tl.setWidget(self.timeline)
         tl.setFeatures(QDockWidget.DockWidgetMovable)
@@ -494,64 +497,64 @@ class MotionWindow(QMainWindow):
         self.layer_list = QListWidget()
         self.layer_list.setMaximumHeight(150)
         self.layer_list.currentRowChanged.connect(self._list_pick)
-        pv.addWidget(QLabel("Layers (top first)"))
+        pv.addWidget(QLabel(tr("Layers (top first)")))
         pv.addWidget(self.layer_list)
         form = QFormLayout()
         self.name_edit = QPlainTextEdit()
         self.text_edit = QPlainTextEdit()
         self.text_edit.setMaximumHeight(64)
         self.text_edit.textChanged.connect(lambda: self.set_field("text", self.text_edit.toPlainText()))
-        form.addRow("Text", self.text_edit)
+        form.addRow(tr("Text"), self.text_edit)
         self.font_box = QFontComboBox()
         self.font_box.currentFontChanged.connect(lambda f: self.set_field("font", f.family()))
-        form.addRow("Font", self.font_box)
+        form.addRow(tr("Font"), self.font_box)
         row = QHBoxLayout()
         self.size_spin = QSpinBox()
         self.size_spin.setRange(4, 2000)
         self.size_spin.valueChanged.connect(lambda v: self.set_field("size", float(v)))
-        self.bold = QCheckBox("Bold")
+        self.bold = QCheckBox(tr("Bold"))
         self.bold.toggled.connect(lambda on: self.set_field("bold", on))
-        self.italic = QCheckBox("Italic")
+        self.italic = QCheckBox(tr("Italic"))
         self.italic.toggled.connect(lambda on: self.set_field("italic", on))
         row.addWidget(self.size_spin)
         row.addWidget(self.bold)
         row.addWidget(self.italic)
-        form.addRow("Size", row)
-        self.align = QComboBox()
+        form.addRow(tr("Size"), row)
+        self.align = Choice()
         self.align.addItems(["left", "centre", "right"])
         self.align.currentTextChanged.connect(lambda v: self.set_field("align", v))
-        form.addRow("Align", self.align)
+        form.addRow(tr("Align"), self.align)
         row = QHBoxLayout()
         self.wspin, self.hspin = QSpinBox(), QSpinBox()
         for s, key in ((self.wspin, "w"), (self.hspin, "h")):
             s.setRange(1, 8000)
             s.valueChanged.connect(lambda v, k=key: self.set_field(k, float(v)))
             row.addWidget(s)
-        form.addRow("Width × height", row)
+        form.addRow(tr("Width × height"), row)
         self.radius = QSpinBox()
         self.radius.setRange(0, 2000)
         self.radius.valueChanged.connect(lambda v: self.set_field("radius", float(v)))
-        form.addRow("Corner radius", self.radius)
+        form.addRow(tr("Corner radius"), self.radius)
         self.points = QSpinBox()
         self.points.setRange(3, 24)
         self.points.valueChanged.connect(lambda v: self.set_field("points", v))
-        form.addRow("Star points", self.points)
+        form.addRow(tr("Star points"), self.points)
         self.colour_btns = {}
         crow = QGridLayout()
         for i, (key, label) in enumerate((("colour", "Text colour"), ("fill", "Fill"), ("fill2", "Gradient to"),
                                           ("stroke", "Outline"))):
-            b = QPushButton(label)
+            b = QPushButton(tr(label))
             b.clicked.connect(lambda _=False, k=key: self.pick_colour(k))
             self.colour_btns[key] = b
             crow.addWidget(b, i // 2, i % 2)
-        form.addRow("Colours", crow)
+        form.addRow(tr("Colours"), crow)
         row = QHBoxLayout()
         self.stroke_w = QDoubleSpinBox()
         self.stroke_w.setRange(0, 200)
         self.stroke_w.valueChanged.connect(lambda v: self.set_field("stroke_w", v))
-        self.shadow = QCheckBox("Shadow")
+        self.shadow = QCheckBox(tr("Shadow"))
         self.shadow.toggled.connect(lambda on: self.set_field("shadow", on))
-        row.addWidget(QLabel("Outline width"))
+        row.addWidget(QLabel(tr("Outline width")))
         row.addWidget(self.stroke_w)
         row.addWidget(self.shadow)
         form.addRow("", row)
@@ -564,9 +567,9 @@ class MotionWindow(QMainWindow):
             s.setSingleStep(0.1)
             s.valueChanged.connect(lambda v, k=key: self.set_field(k, v))
             row.addWidget(s)
-        form.addRow("Shown from / to", row)
+        form.addRow(tr("Shown from / to"), row)
         pv.addLayout(form)
-        pv.addWidget(QLabel("Animation — ◆ adds a keyframe here; after that, changes make keyframes"))
+        pv.addWidget(QLabel(tr("Animation — ◆ adds a keyframe here; after that, changes make keyframes")))
         grid = QGridLayout()
         self.prop_spins: dict[str, QDoubleSpinBox] = {}
         self.key_btns: dict[str, QToolButton] = {}
@@ -574,7 +577,7 @@ class MotionWindow(QMainWindow):
             kb = QToolButton()
             kb.setText("◇")
             kb.setCheckable(True)
-            kb.setToolTip("Keyframe at the playhead (click again to remove it)")
+            kb.setToolTip(tr("Keyframe at the playhead (click again to remove it)"))
             kb.clicked.connect(lambda _=False, n=name: self.toggle_key(n))
             sp = QDoubleSpinBox()
             sp.setRange(-100000, 100000)
@@ -582,20 +585,20 @@ class MotionWindow(QMainWindow):
             sp.setKeyboardTracking(False)
             sp.valueChanged.connect(lambda v, n=name: self.prop_edited(n, v))
             grid.addWidget(kb, i, 0)
-            grid.addWidget(QLabel(M.PROP_LABELS[name]), i, 1)
+            grid.addWidget(QLabel(tr(M.PROP_LABELS[name])), i, 1)
             grid.addWidget(sp, i, 2)
             self.prop_spins[name] = sp
             self.key_btns[name] = kb
         pv.addLayout(grid)
         row = QHBoxLayout()
-        row.addWidget(QLabel("Easing after this keyframe"))
-        self.ease_box = QComboBox()
+        row.addWidget(QLabel(tr("Easing after this keyframe")))
+        self.ease_box = Choice()
         self.ease_box.addItems(M.EASES)
         self.ease_box.activated.connect(lambda _: self.set_ease(self.ease_box.currentText()))
         row.addWidget(self.ease_box, 1)
         pv.addLayout(row)
         pv.addStretch(1)
-        dock = QDockWidget("Layer", self)
+        dock = QDockWidget(tr("Layer"), self)
         dock.setObjectName("props")
         dock.setWidget(pw)
         dock.setFeatures(QDockWidget.DockWidgetMovable)
@@ -619,7 +622,7 @@ class MotionWindow(QMainWindow):
         """)
 
     def _act(self, menu, text, fn, key=None) -> QAction:
-        a = QAction(text, self)
+        a = QAction(tr(text), self)
         if key:
             a.setShortcut(QKeySequence(key))
         a.triggered.connect(fn)
@@ -627,8 +630,8 @@ class MotionWindow(QMainWindow):
         return a
 
     def _tb(self, tb, text, tip, fn, key=None) -> QAction:
-        a = QAction(text, self)
-        a.setToolTip(tip)
+        a = QAction(tr(text), self)
+        a.setToolTip(tr(tip))
         if key:
             a.setShortcut(QKeySequence(key))
         a.triggered.connect(fn)
@@ -716,7 +719,7 @@ class MotionWindow(QMainWindow):
 
     def update_clock(self) -> None:
         f = int(round(self.t * self.comp.fps))
-        self.clock.setText(f"{self.t:05.2f} s  ·  frame {f}")
+        self.clock.setText(tr("{t:05.2f} s  ·  frame {f}", t=self.t, f=f))
 
     def seek(self, t: float) -> None:
         self.t = max(0.0, min(self.comp.duration, round(t * self.comp.fps) / self.comp.fps))
@@ -790,7 +793,7 @@ class MotionWindow(QMainWindow):
         bb = dlg.findChild(QDialogButtonBox)
         cleared = []
         if bb and key in ("fill", "fill2", "stroke"):
-            b = bb.addButton("None", QDialogButtonBox.ResetRole)
+            b = bb.addButton(tr("None"), QDialogButtonBox.ResetRole)
             b.clicked.connect(lambda: (cleared.append(1), dlg.accept()))
         if dlg.exec():
             setattr(L, key, "" if cleared else dlg.currentColor().name())
@@ -862,7 +865,7 @@ class MotionWindow(QMainWindow):
     def preset(self, name: str) -> None:
         L = self.selected()
         if not L:
-            QMessageBox.information(self, APP, "Pick a layer first.")
+            QMessageBox.information(self, APP, tr("Pick a layer first."))
             return
         t = self.t
         if name in M.PRESETS_OUT and t < 0.2:
@@ -892,7 +895,7 @@ class MotionWindow(QMainWindow):
 
     def add_picture(self, path: str | None = None) -> M.MLayer | None:
         if path is None:
-            path, _ = QFileDialog.getOpenFileName(self, "Add picture", str(Path.home() / "Pictures"),
+            path, _ = QFileDialog.getOpenFileName(self, tr("Add picture"), str(Path.home() / "Pictures"),
                                                   "Pictures (*.png *.jpg *.jpeg *.webp *.svg *.bmp *.gif)")
             if not path:
                 return None
@@ -953,7 +956,7 @@ class MotionWindow(QMainWindow):
     def settings_dialog(self) -> None:
         c = self.comp
         dlg = QDialog(self)
-        dlg.setWindowTitle("Animation settings")
+        dlg.setWindowTitle(tr("Animation settings"))
         f = QFormLayout(dlg)
         w, h = QSpinBox(), QSpinBox()
         for s, v in ((w, c.w), (h, c.h)):
@@ -962,17 +965,17 @@ class MotionWindow(QMainWindow):
         row = QHBoxLayout()
         row.addWidget(w)
         row.addWidget(h)
-        f.addRow("Size (px)", row)
-        fps = QComboBox()
+        f.addRow(tr("Size (px)"), row)
+        fps = Choice()
         fps.addItems(["24", "25", "30", "50", "60"])
         fps.setCurrentText(str(c.fps))
-        f.addRow("Frames per second", fps)
+        f.addRow(tr("Frames per second"), fps)
         dur = QDoubleSpinBox()
         dur.setRange(0.5, 600)
         dur.setValue(c.duration)
         dur.setSuffix(" s")
-        f.addRow("Length", dur)
-        transparent = QCheckBox("Transparent background (for overlays)")
+        f.addRow(tr("Length"), dur)
+        transparent = QCheckBox(tr("Transparent background (for overlays)"))
         transparent.setChecked(not c.bg)
         f.addRow("", transparent)
         bg_btn = QPushButton(c.bg or "#000000")
@@ -984,7 +987,7 @@ class MotionWindow(QMainWindow):
                 chosen[0] = col.name()
                 bg_btn.setText(chosen[0])
         bg_btn.clicked.connect(pick)
-        f.addRow("Background colour", bg_btn)
+        f.addRow(tr("Background colour"), bg_btn)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(dlg.accept)
         bb.rejected.connect(dlg.reject)
@@ -1036,7 +1039,7 @@ class MotionWindow(QMainWindow):
     def ok_to_leave(self) -> bool:
         if not self.modified:
             return True
-        r = QMessageBox.question(self, APP, "Save changes first?", QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
+        r = QMessageBox.question(self, APP, tr("Save changes first?"), QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
         if r == QMessageBox.Save:
             return self.save()
         return r == QMessageBox.Discard
@@ -1065,7 +1068,7 @@ class MotionWindow(QMainWindow):
     def open_dialog(self) -> None:
         if not self.ok_to_leave():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Open", str(Path.home() / "Videos"), "Future Motion (*.mymotion)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open"), str(Path.home() / "Videos"), "Future Motion (*.mymotion)")
         if path:
             self.open_file(path)
 
@@ -1082,7 +1085,7 @@ class MotionWindow(QMainWindow):
 
     def save_as(self) -> bool:
         start = str(self.path or Path.home() / "Videos" / "Untitled.mymotion")
-        path, _ = QFileDialog.getSaveFileName(self, "Save", start, "Future Motion (*.mymotion)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save"), start, "Future Motion (*.mymotion)")
         if not path:
             return False
         if not path.endswith(".mymotion"):
@@ -1093,12 +1096,12 @@ class MotionWindow(QMainWindow):
         try:
             self.comp.save(path)
         except OSError as e:
-            QMessageBox.warning(self, APP, f"Couldn't save: {e}")
+            QMessageBox.warning(self, APP, tr("Couldn't save: {x}", x=e))
             return False
         self.path = path
         self.modified = False
         self.update_title()
-        self.statusBar().showMessage(f"Saved {path.name}", 4000)
+        self.statusBar().showMessage(tr("Saved {name}", name=path.name), 4000)
         return True
 
     def export_dialog(self) -> None:
@@ -1106,7 +1109,7 @@ class MotionWindow(QMainWindow):
         filters += ";;PNG picture sequence (*.png)"
         stem = self.path.stem if self.path else "Animation"
         default = ".webm" if not self.comp.bg else ".mp4"
-        path, chosen = QFileDialog.getSaveFileName(self, "Export video", str(Path.home() / "Videos" / (stem + default)),
+        path, chosen = QFileDialog.getSaveFileName(self, tr("Export video"), str(Path.home() / "Videos" / (stem + default)),
                                                    filters)
         if not path:
             return
@@ -1118,7 +1121,7 @@ class MotionWindow(QMainWindow):
     def export_to(self, path: str) -> bool:
         if self.playing:
             self.toggle_play()
-        prog = QProgressDialog("Making the video…", "Cancel", 0, self.comp.frames(), self)
+        prog = QProgressDialog(tr("Making the video…"), tr("Cancel"), 0, self.comp.frames(), self)
         prog.setWindowModality(Qt.WindowModal)
         prog.setMinimumDuration(400)
 
@@ -1135,11 +1138,11 @@ class MotionWindow(QMainWindow):
                 QMessageBox.warning(self, APP, str(e))
             return False
         prog.close()
-        self.statusBar().showMessage(f"Exported {Path(path).name}", 6000)
+        self.statusBar().showMessage(tr("Exported {path_name}", path_name=Path(path).name), 6000)
         return True
 
     def export_frame(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "Export frame", str(Path.home() / "Pictures" / "frame.png"),
+        path, _ = QFileDialog.getSaveFileName(self, tr("Export frame"), str(Path.home() / "Pictures" / "frame.png"),
                                               "PNG (*.png)")
         if path:
             self.comp.render(self.t, transparent=not self.comp.bg).save(path)

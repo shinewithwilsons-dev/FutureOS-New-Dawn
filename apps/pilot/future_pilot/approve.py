@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Approval dialog. Runs as its own process so it always gets focus.
 
 Exit code 0 = allow, 1 = deny (also on timeout or close), 2 = stop Pilot.

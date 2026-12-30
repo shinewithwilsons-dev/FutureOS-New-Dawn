@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 # Future Control Centre: everyday settings, snapshots (snapper) and backup (rsync).
 # The root helper is the only part that runs as root, through pkexec (polkit action org.futureos.control.helper).
 set -e
@@ -17,7 +18,7 @@ Name=Control Centre
 GenericName=Settings
 Comment=Look, Wi-Fi, display and sound, updates, snapshots, backup, privacy and security
 Exec=future-control
-Icon=preferences-system
+Icon=future-control
 Categories=Settings;System;
 Keywords=control centre;control center;control panel;settings;system;apps;programs;uninstall;hardware;drivers;devices;gpu;tablet;assistant;backup;restore;snapshot;rollback;updates;wifi;volume;firewall;privacy;
 X-KDE-Keywords=control centre;control center;control panel;settings;system;apps;programs;uninstall;hardware;drivers;devices;gpu;tablet;assistant;backup;restore;snapshot;rollback;updates;wifi;volume;firewall;privacy;
@@ -28,7 +29,7 @@ Type=Application
 Name=Backup
 Comment=Copy your files to a USB drive and get them back
 Exec=future-control --page=backup
-Icon=drive-removable-media
+Icon=future-backup
 Categories=Settings;System;Utility;
 Keywords=backup;restore;usb;copy;
 DESK
@@ -44,9 +45,13 @@ from future_control import app as A, backup as B, system as S
 class R(S.Runner):
     def run(self, cmd, input=None, timeout=60):
         self.log.append(cmd); return 127, ""
+# Qt only prints an error raised while a page opens, so collect them and fail the build
+errors = []
+sys.excepthook = lambda *e: (errors.append(e[1]), sys.__excepthook__(*e))
 w = A.ControlCentre(R())
-for i in range(len(A.PAGES)):
+for i, page in enumerate(A.PAGES):
     w.nav.setCurrentRow(i); app.processEvents()
+    assert not errors and page[0] in w.pages, f"Control Centre page {page[0]!r} did not open: {errors}"
 w.close()
 t = Path(sys.argv[1]); h = t / "h"; (h / "Docs").mkdir(parents=True); (h / "Docs" / "a.txt").write_text("1")
 s = B.Settings(target=str(t / "usb"), include=[str(h)]); (t / "usb").mkdir()

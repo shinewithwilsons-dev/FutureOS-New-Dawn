@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Layout: page layout for brochures, magazines, flyers, posters and cards (.mylayout)."""
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QWidget)
 
 from . import layoutdoc as L
+from .choice import Choice
+from future_lang import tr
 
 APP = "Future Layout"
 ACCENT = "#f26b3a"
@@ -131,7 +134,7 @@ class FrameItem(QGraphicsRectItem):
                 f = QFont("Inter")
                 f.setPointSizeF(7)
                 p.setFont(f)
-                p.drawText(QRectF(2, -11, 120, 10), Qt.AlignLeft, f"Linked frame {n} of {len(frames)}")
+                p.drawText(QRectF(2, -11, 120, 10), Qt.AlignLeft, tr("Linked frame {n} of {frames}", n=n, frames=len(frames)))
         elif it.kind == "image" and not it.image:
             p.setPen(QPen(QColor(150, 150, 150), 0))
             p.setBrush(QColor(235, 238, 242))
@@ -304,10 +307,10 @@ class Canvas(QGraphicsView):
 class TemplateDialog(QDialog):
     def __init__(self, parent) -> None:
         super().__init__(parent)
-        self.setWindowTitle("New layout")
+        self.setWindowTitle(tr("New layout"))
         self.choice = "blank"
         v = QVBoxLayout(self)
-        v.addWidget(QLabel("Start from:"))
+        v.addWidget(QLabel(tr("Start from:")))
         g = QGridLayout()
         for i, (key, name, desc) in enumerate(TEMPLATES):
             b = QToolButton()
@@ -333,7 +336,7 @@ class TemplateDialog(QDialog):
 class SetupDialog(QDialog):
     def __init__(self, parent, lay: L.Layout) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Document setup")
+        self.setWindowTitle(tr("Document setup"))
         f = QFormLayout(self)
 
         def spin(val, lo=0.0, hi=2000.0, suffix=" mm", dec=1):
@@ -343,17 +346,17 @@ class SetupDialog(QDialog):
             s.setSuffix(suffix)
             s.setValue(val)
             return s
-        self.size = QComboBox()
+        self.size = Choice()
         self.size.addItems(list(L.PAGE_SIZES) + ["Custom"])
         self.w, self.h = spin(L.to_mm(lay.width), 20), spin(L.to_mm(lay.height), 20)
         match = next((k for k, (a, b) in L.PAGE_SIZES.items() if abs(a - L.to_mm(lay.width)) < 0.5
                       and abs(b - L.to_mm(lay.height)) < 0.5), "Custom")
         self.size.setCurrentText(match)
         self.size.currentTextChanged.connect(self.size_changed)
-        self.landscape = QCheckBox("Landscape")
+        self.landscape = QCheckBox(tr("Landscape"))
         self.landscape.setChecked(lay.width > lay.height)
         self.landscape.toggled.connect(lambda _: self.size_changed(self.size.currentText()))
-        self.facing = QCheckBox("Facing pages (left and right, like a magazine)")
+        self.facing = QCheckBox(tr("Facing pages (left and right, like a magazine)"))
         self.facing.setChecked(lay.facing)
         t, o, b, i = (L.to_mm(x) for x in lay.margins)
         self.mt, self.mo, self.mb, self.mi = spin(t), spin(o), spin(b), spin(i)
@@ -362,18 +365,18 @@ class SetupDialog(QDialog):
         self.cols.setValue(lay.columns)
         self.gut = spin(L.to_mm(lay.gutter))
         self.bleed = spin(L.to_mm(lay.bleed), 0, 20)
-        f.addRow("Page size", self.size)
-        f.addRow("Width", self.w)
-        f.addRow("Height", self.h)
+        f.addRow(tr("Page size"), self.size)
+        f.addRow(tr("Width"), self.w)
+        f.addRow(tr("Height"), self.h)
         f.addRow(self.landscape)
         f.addRow(self.facing)
-        f.addRow("Margin top", self.mt)
-        f.addRow("Margin bottom", self.mb)
-        f.addRow("Margin inside / left", self.mi)
-        f.addRow("Margin outside / right", self.mo)
-        f.addRow("Columns", self.cols)
-        f.addRow("Gap between columns", self.gut)
-        f.addRow("Bleed (for printing to the edge)", self.bleed)
+        f.addRow(tr("Margin top"), self.mt)
+        f.addRow(tr("Margin bottom"), self.mb)
+        f.addRow(tr("Margin inside / left"), self.mi)
+        f.addRow(tr("Margin outside / right"), self.mo)
+        f.addRow(tr("Columns"), self.cols)
+        f.addRow(tr("Gap between columns"), self.gut)
+        f.addRow(tr("Bleed (for printing to the edge)"), self.bleed)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
@@ -401,7 +404,7 @@ class SetupDialog(QDialog):
 class StyleDialog(QDialog):
     def __init__(self, parent, st: L.ParaStyle, new: bool = False) -> None:
         super().__init__(parent)
-        self.setWindowTitle("New paragraph style" if new else f"Edit style: {st.name}")
+        self.setWindowTitle(tr("New paragraph style") if new else tr("Edit style: {st_name}", st_name=st.name))
         self.st = st
         f = QFormLayout(self)
         self.name = QLineEdit(st.name)
@@ -412,11 +415,11 @@ class StyleDialog(QDialog):
         self.size.setRange(4, 200)
         self.size.setValue(st.size)
         self.size.setSuffix(" pt")
-        self.bold, self.italic, self.caps = QCheckBox("Bold"), QCheckBox("Italic"), QCheckBox("All capitals")
+        self.bold, self.italic, self.caps = QCheckBox(tr("Bold")), QCheckBox(tr("Italic")), QCheckBox(tr("All capitals"))
         self.bold.setChecked(st.bold)
         self.italic.setChecked(st.italic)
         self.caps.setChecked(st.caps)
-        self.align = QComboBox()
+        self.align = Choice()
         self.align.addItems(["left", "centre", "right", "justify"])
         self.align.setCurrentText(st.align)
         self.before, self.after, self.indent = QDoubleSpinBox(), QDoubleSpinBox(), QDoubleSpinBox()
@@ -435,16 +438,16 @@ class StyleDialog(QDialog):
         row = QHBoxLayout()
         for w in (self.bold, self.italic, self.caps):
             row.addWidget(w)
-        f.addRow("Name", self.name)
-        f.addRow("Font", self.font)
-        f.addRow("Size", self.size)
+        f.addRow(tr("Name"), self.name)
+        f.addRow(tr("Font"), self.font)
+        f.addRow(tr("Size"), self.size)
         f.addRow("", row)
-        f.addRow("Colour", self.col_btn)
-        f.addRow("Alignment", self.align)
-        f.addRow("Line height", self.leading)
-        f.addRow("Space above", self.before)
-        f.addRow("Space below", self.after)
-        f.addRow("First-line indent", self.indent)
+        f.addRow(tr("Colour"), self.col_btn)
+        f.addRow(tr("Alignment"), self.align)
+        f.addRow(tr("Line height"), self.leading)
+        f.addRow(tr("Space above"), self.before)
+        f.addRow(tr("Space below"), self.after)
+        f.addRow(tr("First-line indent"), self.indent)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
@@ -470,16 +473,16 @@ class StyleDialog(QDialog):
 class ExportDialog(QDialog):
     def __init__(self, parent, has_bleed: bool) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Export PDF")
+        self.setWindowTitle(tr("Export PDF"))
         f = QFormLayout(self)
-        self.kind = QComboBox()
+        self.kind = Choice()
         self.kind.addItems(["For printing (bleed and crop marks)", "For screen and email"])
         if not has_bleed:
             self.kind.setCurrentIndex(1)
         self.pages = QLineEdit()
-        self.pages.setPlaceholderText("All pages (or e.g. 1-3, 5)")
-        f.addRow("PDF", self.kind)
-        f.addRow("Pages", self.pages)
+        self.pages.setPlaceholderText(tr("All pages (or e.g. 1-3, 5)"))
+        f.addRow(tr("PDF"), self.kind)
+        f.addRow(tr("Pages"), self.pages)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
@@ -523,7 +526,7 @@ class LayoutWindow(QMainWindow):
     # ---------------------------------------------------------------- UI
     def _build(self) -> None:
         mb = self.menuBar()
-        fm = mb.addMenu("&File")
+        fm = mb.addMenu(tr("&File"))
         self._act(fm, "New…", self.new_dialog, QKeySequence.New)
         self._act(fm, "Open…", self.open_dialog, QKeySequence.Open)
         self._act(fm, "Save", self.save, QKeySequence.Save)
@@ -536,7 +539,7 @@ class LayoutWindow(QMainWindow):
         self._act(fm, "Export pages as pictures…", self.export_png)
         fm.addSeparator()
         self._act(fm, "Close", self.close, QKeySequence.Close)
-        em = mb.addMenu("&Edit")
+        em = mb.addMenu(tr("&Edit"))
         self._act(em, "Undo", self.undo, QKeySequence.Undo)
         self._act(em, "Redo", self.redo, QKeySequence.Redo)
         em.addSeparator()
@@ -545,7 +548,7 @@ class LayoutWindow(QMainWindow):
         self._act(em, "Bring to front", lambda: self.restack(True), "Ctrl+Shift+]")
         self._act(em, "Send to back", lambda: self.restack(False), "Ctrl+Shift+[")
         self._act(em, "Unlink text frame", self.unlink)
-        lm = mb.addMenu("&Layout")
+        lm = mb.addMenu(tr("&Layout"))
         self._act(lm, "Add page", self.add_page, "Ctrl+Shift+P")
         self._act(lm, "Delete page", self.delete_page)
         self._act(lm, "Flow text onto new pages", self.autoflow)
@@ -555,7 +558,7 @@ class LayoutWindow(QMainWindow):
         self._act(lm, "Insert page number on master", self.insert_page_number)
         lm.addSeparator()
         self._act(lm, "Document setup…", self.setup, "Ctrl+Alt+P")
-        vm = mb.addMenu("&View")
+        vm = mb.addMenu(tr("&View"))
         self._act(vm, "Zoom in", lambda: self.canvas.set_zoom(self.canvas.zoom * 1.25), QKeySequence.ZoomIn)
         self._act(vm, "Zoom out", lambda: self.canvas.set_zoom(self.canvas.zoom / 1.25), QKeySequence.ZoomOut)
         self._act(vm, "Fit", self.fit, "Ctrl+0")
@@ -570,7 +573,7 @@ class LayoutWindow(QMainWindow):
         self.tool_actions = {}
         for key, icon, sc, tip in TOOLS:
             a = QAction(icon, self, checkable=True)
-            a.setToolTip(tip)
+            a.setToolTip(tr(tip))
             a.setShortcut(QKeySequence(sc))
             a.triggered.connect(lambda _=False, k=key: self.set_tool(k))
             group.addAction(a)
@@ -591,7 +594,7 @@ class LayoutWindow(QMainWindow):
         pw = QWidget()
         pv = QVBoxLayout(pw)
         pv.setContentsMargins(4, 4, 4, 4)
-        self.master_btn = QPushButton("Master page A")
+        self.master_btn = QPushButton(tr("Master page A"))
         self.master_btn.setCheckable(True)
         self.master_btn.toggled.connect(lambda on: self.edit_master("A" if on else None))
         pv.addWidget(self.master_btn)
@@ -600,16 +603,16 @@ class LayoutWindow(QMainWindow):
         for text, tip, fn in (("+", "Add page", self.add_page), ("−", "Delete page", self.delete_page),
                               ("◀", "Move page earlier", lambda: self.move_page(-1)),
                               ("▶", "Move page later", lambda: self.move_page(1))):
-            b = QPushButton(text)
-            b.setToolTip(tip)
+            b = QPushButton(tr(text))
+            b.setToolTip(tr(tip))
             b.clicked.connect(lambda *_, f=fn: f())
             row.addWidget(b)
         pv.addLayout(row)
-        self.master_for_page = QComboBox()
+        self.master_for_page = Choice()
         self.master_for_page.addItems(["A", "None"])
         self.master_for_page.activated.connect(self.set_page_master)
         r2 = QHBoxLayout()
-        r2.addWidget(QLabel("Master:"))
+        r2.addWidget(QLabel(tr("Master:")))
         r2.addWidget(self.master_for_page, 1)
         pv.addLayout(r2)
         self._dock("Pages", pw, Qt.RightDockWidgetArea)
@@ -630,29 +633,29 @@ class LayoutWindow(QMainWindow):
             self.p_fields[key] = s
             return s
         for key, label in (("x", "X"), ("y", "Y"), ("w", "Width"), ("h", "Height")):
-            self.props.addRow(label, dspin(key, 0 if key in "wh" else -5000))
-        self.props.addRow("Rotation", dspin("rotation", -360, 360, "°", 1, 5))
+            self.props.addRow(tr(label), dspin(key, 0 if key in "wh" else -5000))
+        self.props.addRow(tr("Rotation"), dspin("rotation", -360, 360, "°", 1, 5))
         cols = QSpinBox()
         cols.setRange(1, 12)
         cols.valueChanged.connect(lambda v: self.prop_changed("columns", v))
         self.p_fields["columns"] = cols
-        self.props.addRow("Columns", cols)
-        self.props.addRow("Column gap", dspin("gutter", 0, 200))
-        self.props.addRow("Inset", dspin("inset", 0, 200))
-        fit = QComboBox()
+        self.props.addRow(tr("Columns"), cols)
+        self.props.addRow(tr("Column gap"), dspin("gutter", 0, 200))
+        self.props.addRow(tr("Inset"), dspin("inset", 0, 200))
+        fit = Choice()
         fit.addItems(["fill", "fit", "stretch"])
         fit.activated.connect(lambda i: self.prop_changed("fit", fit.itemText(i)))
         self.p_fields["fit"] = fit
-        self.props.addRow("Picture", fit)
+        self.props.addRow(tr("Picture"), fit)
         for key, label in (("fill", "Fill"), ("stroke", "Outline")):
-            b = QPushButton("None")
+            b = QPushButton(tr("None"))
             b.clicked.connect(lambda _=False, k=key: self.pick_colour(k))
             self.p_fields[key] = b
-            self.props.addRow(label, b)
-        self.props.addRow("Outline width", dspin("stroke_w", 0, 50, " pt", 2, 0.25))
-        self.props.addRow("Corner radius", dspin("radius", 0, 500))
-        self.props.addRow("Opacity", dspin("opacity", 0, 100, " %", 0, 5))
-        self.no_sel = QLabel("Select a frame to change it.")
+            self.props.addRow(tr(label), b)
+        self.props.addRow(tr("Outline width"), dspin("stroke_w", 0, 50, " pt", 2, 0.25))
+        self.props.addRow(tr("Corner radius"), dspin("radius", 0, 500))
+        self.props.addRow(tr("Opacity"), dspin("opacity", 0, 100, " %", 0, 5))
+        self.no_sel = QLabel(tr("Select a frame to change it."))
         self.props.addRow(self.no_sel)
         self._dock("Properties", props, Qt.RightDockWidgetArea)
 
@@ -660,15 +663,15 @@ class LayoutWindow(QMainWindow):
         sw = QWidget()
         sv = QVBoxLayout(sw)
         sv.setContentsMargins(4, 4, 4, 4)
-        self.style_box = QComboBox()
+        self.style_box = Choice()
         self.style_box.activated.connect(lambda i: self.apply_style(self.style_box.itemText(i)))
         srow = QHBoxLayout()
-        srow.addWidget(QLabel("Paragraph style"))
+        srow.addWidget(QLabel(tr("Paragraph style")))
         srow.addWidget(self.style_box, 1)
         for text, tip, fn in (("✎", "Edit this style (updates every paragraph that uses it)", self.edit_style),
                               ("+", "New style from these settings", self.new_style)):
-            b = QPushButton(text)
-            b.setToolTip(tip)
+            b = QPushButton(tr(text))
+            b.setToolTip(tr(tip))
             b.setFixedWidth(30)
             b.clicked.connect(lambda *_, f=fn: f())
             srow.addWidget(b)
@@ -681,8 +684,8 @@ class LayoutWindow(QMainWindow):
             a.setShortcutContext(Qt.WidgetShortcut)
             a.triggered.connect(fn)
             self.editor.addAction(a)
-        self.editor.setPlaceholderText("Double-click a text frame to write its story here. "
-                                       "Text flows through linked frames.")
+        self.editor.setPlaceholderText(tr("Double-click a text frame to write its story here. "
+                                       "Text flows through linked frames."))
         self.editor.cursorPositionChanged.connect(self.sync_style_box)
         sv.addWidget(self.editor, 1)
         self.story_info = QLabel("")
@@ -695,7 +698,7 @@ class LayoutWindow(QMainWindow):
         sb.addPermanentWidget(self.pos_lab)
 
     def _dock(self, title: str, w: QWidget, area) -> QDockWidget:
-        d = QDockWidget(title, self)
+        d = QDockWidget(tr(title), self)
         d.setObjectName(title)
         d.setWidget(w)
         d.setFeatures(QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable)
@@ -703,7 +706,7 @@ class LayoutWindow(QMainWindow):
         return d
 
     def _act(self, menu, text, fn, key=None) -> QAction:
-        a = menu.addAction(text)
+        a = menu.addAction(tr(text))
         a.triggered.connect(lambda *_: fn())
         if key:
             a.setShortcut(QKeySequence(key))
@@ -747,7 +750,7 @@ class LayoutWindow(QMainWindow):
                 fi = FrameItem(self, it, 0, page)
                 self.frame_items[it.id] = fi
             sc.setSceneRect(QRectF(-GAP, -GAP, lay.width + 2 * GAP, lay.height + 2 * GAP))
-            label = sc.addText(f"Master page {self.master_mode}: everything here shows on every page that uses it")
+            label = sc.addText(tr("Master page {master_mode}: everything here shows on every page that uses it", master_mode=self.master_mode))
             label.setDefaultTextColor(QColor("#dddddd"))
             label.setPos(0, -28)
         else:
@@ -823,9 +826,7 @@ class LayoutWindow(QMainWindow):
     def update_status(self) -> None:
         name = self.path.name if self.path else "Untitled"
         self.setWindowTitle(f"{name}{' *' if self.modified else ''} - {APP}")
-        self.pos_lab.setText(f"  {len(self.lay.pages)} page{'s' if len(self.lay.pages) != 1 else ''}  ·  "
-                             f"{L.to_mm(self.lay.width):.0f} × {L.to_mm(self.lay.height):.0f} mm  ·  "
-                             f"{round(self.canvas.zoom * 100)} %  ")
+        self.pos_lab.setText(tr("  {lay_pages} page{x}  ·  {x2:.0f} × {x3:.0f} mm  ·  {x4} %  ", lay_pages=len(self.lay.pages), x='s' if len(self.lay.pages) != 1 else '', x2=L.to_mm(self.lay.width), x3=L.to_mm(self.lay.height), x4=round(self.canvas.zoom * 100)))
 
     def fit(self) -> None:
         r = self.canvas.scene().sceneRect()
@@ -897,7 +898,7 @@ class LayoutWindow(QMainWindow):
             self.p_fields["fit"].setCurrentText(it.fit)
             for k in ("fill", "stroke"):
                 c = getattr(it, k)
-                self.p_fields[k].setText(c or "None")
+                self.p_fields[k].setText(c or tr("None"))
                 ink = "#000000" if c and QColor(c).lightness() > 140 else "#ffffff"
                 self.p_fields[k].setStyleSheet(f"background:{c}; color:{ink};" if c else "")
             if it.kind == "text" and it.story:
@@ -931,7 +932,7 @@ class LayoutWindow(QMainWindow):
         dlg = QColorDialog(QColor(old or "#ffffff"), self)
         dlg.setOption(QColorDialog.ShowAlphaChannel, False)
         none = dlg.findChild(QDialogButtonBox)
-        clear = none.addButton("No colour", QDialogButtonBox.ResetRole) if none else None
+        clear = none.addButton(tr("No colour"), QDialogButtonBox.ResetRole) if none else None
         cleared = []
         if clear:
             clear.clicked.connect(lambda: (cleared.append(1), dlg.accept()))
@@ -1028,15 +1029,15 @@ class LayoutWindow(QMainWindow):
         frames = self.lay.frames_of(sid)
         words = len(self.lay.story_doc(sid).toPlainText().split())
         over = self.renderer.overset(sid)
-        self.story_info.setText(f"{words} words · {len(frames)} frame{'s' if len(frames) != 1 else ''}"
-                                + ("  ·  ⚠ More text than fits: make a frame bigger, link another frame, or "
-                                   "Layout > Flow text onto new pages" if over else ""))
+        self.story_info.setText(tr("{words} words · {frames} frame{x}", words=words, frames=len(frames), x='s' if len(frames) != 1 else '')
+                                + (tr("  ·  ⚠ More text than fits: make a frame bigger, link another frame, or "
+                                   "Layout > Flow text onto new pages") if over else ""))
         self.story_info.setStyleSheet("color:#ff8a65;" if over else "color:#aaa;")
 
     def link_click(self, it: L.Item) -> None:
         if self.link_from is None:
             self.link_from = it
-            self.statusBar().showMessage("Now click the frame the text should continue in.", 8000)
+            self.statusBar().showMessage(tr("Now click the frame the text should continue in."), 8000)
             return
         try:
             self.lay.link(self.link_from, it)
@@ -1057,7 +1058,7 @@ class LayoutWindow(QMainWindow):
         self.refresh_frames()
 
     def place_picture(self, it: L.Item | None) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Place picture", str(Path.home() / "Pictures"),
+        path, _ = QFileDialog.getOpenFileName(self, tr("Place picture"), str(Path.home() / "Pictures"),
                                               "Pictures (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif)")
         if not path:
             return
@@ -1085,9 +1086,9 @@ class LayoutWindow(QMainWindow):
     def import_text(self) -> None:
         sel = [s for s in self.selected() if s.kind == "text"]
         if not sel:
-            QMessageBox.information(self, APP, "Select a text frame first.")
+            QMessageBox.information(self, APP, tr("Select a text frame first."))
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Import text", str(Path.home() / "Documents"),
+        path, _ = QFileDialog.getOpenFileName(self, tr("Import text"), str(Path.home() / "Documents"),
                                               "Text (*.txt *.md *.html *.htm *.mydoc)")
         if path:
             L.import_text_file(self.lay, sel[0].story, path)
@@ -1168,14 +1169,14 @@ class LayoutWindow(QMainWindow):
             new = dlg.result_style()
             self.lay.styles[name] = new
             n = sum(L.restyle(self.lay.story_doc(sid), new) for sid in list(self.lay.stories))
-            self.statusBar().showMessage(f"Updated {n} paragraph{'s' if n != 1 else ''}", 5000)
+            self.statusBar().showMessage(tr("Updated {n} paragraph{s_if_n_1_else}", n=n, s_if_n_1_else='s' if n != 1 else ''), 5000)
             self.changed("Edit style")
             self.refresh_frames()
 
     def new_style(self) -> None:
         base = self.lay.styles.get(self.style_box.currentText()) or self.lay.styles["Body"]
         import dataclasses
-        dlg = StyleDialog(self, dataclasses.replace(base, name=f"{base.name} copy"), new=True)
+        dlg = StyleDialog(self, dataclasses.replace(base, name=tr("{base_name} copy", base_name=base.name)), new=True)
         if dlg.exec():
             st = dlg.result_style()
             self.lay.styles[st.name] = st
@@ -1194,7 +1195,7 @@ class LayoutWindow(QMainWindow):
     def delete_page(self) -> None:
         idx = self.current_page()
         if self.lay.pages[idx].items and QMessageBox.question(
-                self, APP, f"Delete page {idx + 1} and everything on it?") != QMessageBox.Yes:
+                self, APP, tr("Delete page {idx_1} and everything on it?", idx_1=idx + 1)) != QMessageBox.Yes:
             return
         try:
             self.lay.remove_page(idx)
@@ -1241,7 +1242,7 @@ class LayoutWindow(QMainWindow):
         sel = [s for s in self.selected() if s.kind == "text"] or \
               [it for _, it in self.lay.all_items() if it.kind == "text" and self.renderer.overset(it.story)]
         if not sel:
-            QMessageBox.information(self, APP, "All the text already fits.")
+            QMessageBox.information(self, APP, tr("All the text already fits."))
             return
         sid = sel[0].story
         added = 0
@@ -1257,7 +1258,7 @@ class LayoutWindow(QMainWindow):
             added += 1
         self.changed("Flow text")
         self.rebuild()
-        self.statusBar().showMessage(f"Added {added} page{'s' if added != 1 else ''}", 5000)
+        self.statusBar().showMessage(tr("Added {added} page{x}", added=added, x='s' if added != 1 else ''), 5000)
 
     def setup(self) -> None:
         dlg = SetupDialog(self, self.lay)
@@ -1314,7 +1315,7 @@ class LayoutWindow(QMainWindow):
     def ok_to_leave(self) -> bool:
         if not self.modified:
             return True
-        r = QMessageBox.question(self, APP, "Save changes first?", QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
+        r = QMessageBox.question(self, APP, tr("Save changes first?"), QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
         if r == QMessageBox.Save:
             return self.save()
         return r == QMessageBox.Discard
@@ -1344,7 +1345,7 @@ class LayoutWindow(QMainWindow):
     def open_dialog(self) -> None:
         if not self.ok_to_leave():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Open", str(Path.home() / "Documents"), "Future Layout (*.mylayout)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open"), str(Path.home() / "Documents"), "Future Layout (*.mylayout)")
         if path:
             self.open_file(path)
 
@@ -1364,7 +1365,7 @@ class LayoutWindow(QMainWindow):
 
     def save_as(self) -> bool:
         start = str(self.path or Path.home() / "Documents" / "Untitled.mylayout")
-        path, _ = QFileDialog.getSaveFileName(self, "Save", start, "Future Layout (*.mylayout)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save"), start, "Future Layout (*.mylayout)")
         if not path:
             return False
         if not path.endswith(".mylayout"):
@@ -1375,12 +1376,12 @@ class LayoutWindow(QMainWindow):
         try:
             self.lay.save(path)
         except OSError as e:
-            QMessageBox.warning(self, APP, f"Couldn't save: {e}")
+            QMessageBox.warning(self, APP, tr("Couldn't save: {x}", x=e))
             return False
         self.path = path
         self.modified = False
         self.update_status()
-        self.statusBar().showMessage(f"Saved {path.name}", 4000)
+        self.statusBar().showMessage(tr("Saved {name}", name=path.name), 4000)
         return True
 
     def export_pdf(self, path: str | None = None, printing: bool | None = None) -> bool:
@@ -1398,7 +1399,7 @@ class LayoutWindow(QMainWindow):
                     QMessageBox.warning(self, APP, str(e))
                     return False
             start = str((self.path or Path.home() / "Documents" / "Untitled").with_suffix(".pdf"))
-            path, _ = QFileDialog.getSaveFileName(self, "Export PDF", start, "PDF (*.pdf)")
+            path, _ = QFileDialog.getSaveFileName(self, tr("Export PDF"), start, "PDF (*.pdf)")
             if not path:
                 return False
         try:
@@ -1406,17 +1407,17 @@ class LayoutWindow(QMainWindow):
         except L.LayoutError as e:
             QMessageBox.warning(self, APP, str(e))
             return False
-        self.statusBar().showMessage(f"Exported {Path(path).name}", 5000)
+        self.statusBar().showMessage(tr("Exported {path_name}", path_name=Path(path).name), 5000)
         return True
 
     def export_png(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Folder for the pictures", str(Path.home() / "Pictures"))
+        folder = QFileDialog.getExistingDirectory(self, tr("Folder for the pictures"), str(Path.home() / "Pictures"))
         if not folder:
             return
         stem = self.path.stem if self.path else "page"
         for i in range(len(self.lay.pages)):
             self.renderer.page_image(i, 200).save(str(Path(folder) / f"{stem}-{i + 1}.png"))
-        self.statusBar().showMessage(f"Saved {len(self.lay.pages)} pictures", 5000)
+        self.statusBar().showMessage(tr("Saved {lay_pages} pictures", lay_pages=len(self.lay.pages)), 5000)
 
     def closeEvent(self, e) -> None:
         if self.ok_to_leave():

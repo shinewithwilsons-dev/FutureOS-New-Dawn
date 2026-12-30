@@ -1,6 +1,6 @@
 # Future Control Centre 0.1
 
-Everyday settings for Future OS in one window (`future-control`), plus system snapshots and file backup.
+Everyday settings for FutureOS New Dawn in one window (`future-control`), plus system snapshots and file backup.
 
 - **Overview**: memory, storage, processor, last backup, snapshots, protection, with shortcuts.
 - **Look**: light/dark and accent colour (shared with Future Welcome and all Future apps), wallpaper.
@@ -23,7 +23,7 @@ a few minutes).
 
 ## Not yet
 - No printers, Bluetooth, users or keyboard pages: "More settings…" opens KDE System Settings for those.
-- Snapshots need Future OS installed on Btrfs; the live session can't keep them.
+- Snapshots need FutureOS New Dawn installed on Btrfs; the live session can't keep them.
 - Backups are not encrypted (use an encrypted USB drive for now).
 
 ## Tests

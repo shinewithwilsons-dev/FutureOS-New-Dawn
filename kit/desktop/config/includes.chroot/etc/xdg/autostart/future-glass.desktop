@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Future Glass
+Comment=Checks that this PC can manage the see-through look
+Exec=/usr/bin/future-glass login
+Icon=preferences-desktop-theme
+OnlyShowIn=KDE;
+NoDisplay=true

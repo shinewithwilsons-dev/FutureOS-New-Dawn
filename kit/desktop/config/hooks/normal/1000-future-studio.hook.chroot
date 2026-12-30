@@ -1,11 +1,12 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 # Future Studio: Future Photo (photo editor), Future Vector (illustration, SVG), Future Cut (video editor)
 # and Future PDF (read, mark up, sign, redact, edit text, OCR, fill in and rearrange PDFs; needs tesseract/ocrmypdf
 # from studio.list and PyMuPDF from pip), Future Layout (brochures, magazines, flyers, print-ready PDF) and
 # Future Sound (record, edit and mix audio; uses ffmpeg and scipy). Future Photo's smart tools use OpenCV
 # (opencv-python-headless from pip). Future Motion makes animated titles and motion graphics (exports via ffmpeg).
 # Future Design makes app and web screens, components and clickable prototypes.
-# in the shared Future OS apps venv. Future Cut needs ffmpeg (package list studio.list).
+# in the shared FutureOS New Dawn apps venv. Future Cut needs ffmpeg (package list studio.list).
 set -e
 /opt/future-apps/venv/bin/pip install --no-cache-dir /opt/future-studio
 ln -sf /opt/future-apps/venv/bin/future-photo /usr/local/bin/future-photo
@@ -24,6 +25,7 @@ GenericName=Photo Editor
 Comment=Edit photos and pictures with layers, filters and adjustments
 Exec=future-photo %F
 Icon=future-photo
+Keywords=future studio;studio;creative;photo;picture;image;edit;retouch;
 Categories=Graphics;2DGraphics;RasterGraphics;Photography;
 MimeType=application/x-future-myphoto;image/openraster;image/png;image/jpeg;image/webp;image/bmp;image/tiff;
 DESK
@@ -36,6 +38,7 @@ GenericName=Illustration
 Comment=Draw logos, icons, posters and diagrams, saved as SVG
 Exec=future-vector %F
 Icon=future-vector
+Keywords=future studio;studio;creative;vector;illustration;logo;drawing;svg;
 Categories=Graphics;2DGraphics;VectorGraphics;
 MimeType=image/svg+xml;
 DESK
@@ -47,6 +50,7 @@ GenericName=Video Editor
 Comment=Edit videos: trim, split, titles, fades and music, then export MP4 or WebM
 Exec=future-cut %F
 Icon=future-cut
+Keywords=future studio;studio;creative;video;edit;film;movie;clip;
 Categories=AudioVideo;Video;AudioVideoEditing;
 MimeType=application/x-future-mycut;
 DESK
@@ -58,6 +62,7 @@ GenericName=PDF Editor
 Comment=Read, highlight, sign, edit, redact, fill in, combine and split PDF files
 Exec=future-pdf %f
 Icon=future-pdf
+Keywords=future studio;studio;creative;pdf;sign;form;merge;ocr;
 Categories=Office;Viewer;Graphics;
 MimeType=application/pdf;
 DESK
@@ -69,6 +74,7 @@ GenericName=Page Layout
 Comment=Design brochures, magazines, flyers, posters and cards, then export print-ready PDF
 Exec=future-layout %f
 Icon=future-layout
+Keywords=future studio;studio;creative;layout;brochure;flyer;poster;magazine;print;
 Categories=Graphics;Publishing;Office;
 MimeType=application/x-future-mylayout;
 DESK
@@ -81,6 +87,7 @@ GenericName=Audio Editor
 Comment=Record, edit and mix sound: podcasts, voice-overs and music, with effects and noise reduction
 Exec=future-sound %f
 Icon=future-sound
+Keywords=future studio;studio;creative;audio;sound;podcast;record;voice;
 Categories=AudioVideo;Audio;AudioVideoEditing;Recorder;
 MimeType=application/x-future-mysound;audio/x-wav;audio/wav;audio/flac;audio/mpeg;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/mp4;audio/aac;
 DESK
@@ -92,6 +99,7 @@ GenericName=Motion Graphics
 Comment=Animated titles, lower thirds, logo reveals and social posts; export video or transparent overlays
 Exec=future-motion %f
 Icon=future-motion
+Keywords=future studio;studio;creative;motion;animation;titles;effects;
 Categories=AudioVideo;Video;AudioVideoEditing;Graphics;
 MimeType=application/x-future-mymotion;
 DESK
@@ -103,6 +111,7 @@ GenericName=App and Web Design
 Comment=Design app and website screens with reusable components, and click through them as a prototype
 Exec=future-design %f
 Icon=future-design
+Keywords=future studio;studio;creative;design;prototype;website;app;ui;
 Categories=Graphics;Development;Design;
 MimeType=application/x-future-mydesign;
 DESK

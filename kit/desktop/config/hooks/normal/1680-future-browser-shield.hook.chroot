@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 # Future Shield for Future Browser: the built-in blocking extension, its helper, and new Browser/Shield icons.
 set -e
 EXT=/usr/share/future-os/browser-shield

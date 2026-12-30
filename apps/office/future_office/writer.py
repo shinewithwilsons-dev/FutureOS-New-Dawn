@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Write: the Future Office word processor.
 
 Layout: quick-access bar, ribbon tabs (File, Home, Insert, Design, Layout,
@@ -10,7 +11,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import uuid
 from pathlib import Path
 
@@ -29,16 +29,18 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QMessageBox, QPushButton, QSlider, QSpinBox, QStatusBar, QTabWidget,
                                QToolButton, QVBoxLayout, QWidget)
 
-from . import mailmerge, mydoc, spell, track
+from . import formats, formats_note, mailmerge, mydoc, spell, track
+from .page_html import set_html
+from .i18n import tr
 
 APP = "Future Write"
-ACCENT = "#f26b3a"          # Future OS sunset orange-red
+ACCENT = "#f26b3a"          # FutureOS New Dawn sunset orange-red
 MM = 96 / 25.4              # pixels per millimetre at 96 dpi
-PAGE_SIZES = {"A4": (210, 297), "Letter": (215.9, 279.4), "A5": (148, 210), "Legal": (215.9, 355.6)}
+PAGE_SIZES = {"A4": (210, 297), "Envelope DL": (110, 220), "A6": (105, 148), "Letter": (215.9, 279.4), "A5": (148, 210), "Legal": (215.9, 355.6)}
 MARGINS = {"Normal": 25.4, "Narrow": 12.7, "Moderate": 19.05, "Wide": 50.8}
 FILTERS = ("Future Write document (*.mydoc);;OpenDocument text (*.odt);;Word document (*.docx);;"
            "Web page (*.html *.htm);;Markdown (*.md);;Plain text (*.txt)")
-OPEN_FILTERS = ("All documents (*.mydoc *.odt *.docx *.doc *.rtf *.html *.htm *.md *.txt);;" + FILTERS)
+OPEN_FILTERS = ("All documents (*.mydoc *.odt *.ott *.docx *.docm *.dotx *.dotm *.doc *.dot *.rtf *.html *.htm *.md *.txt);;" + FILTERS)
 
 # name -> (block format kwargs, char format kwargs, heading level)
 STYLES = {
@@ -94,7 +96,7 @@ class EditorItem(QGraphicsTextItem):
     def hoverMoveEvent(self, e) -> None:
         href = self._anchor_at(e.pos())
         if href and self.writer is not None:
-            self.writer.statusBar().showMessage(f"{href}   (Ctrl+click to follow)", 2000)
+            self.writer.statusBar().showMessage(tr("{href}   (Ctrl+click to follow)", href=href), 2000)
         self.setCursor(Qt.PointingHandCursor if href and e.modifiers() & Qt.ControlModifier else Qt.IBeamCursor)
         super().hoverMoveEvent(e)
 
@@ -149,16 +151,16 @@ class EditorItem(QGraphicsTextItem):
                     f = a.font(); f.setBold(True); a.setFont(f)
                     a.triggered.connect(lambda _=False, cc=QTextCursor(c), sg=sug: cc.insertText(sg))
                 if m.isEmpty():
-                    m.addAction("(no suggestions)").setEnabled(False)
-                m.addAction("Ignore All", lambda wd=word: (w.checker.ignore(wd), w.speller.rehighlight()))
-                m.addAction("Add to Dictionary", lambda wd=word: (w.checker.add(wd), w.speller.rehighlight()))
+                    m.addAction(tr("(no suggestions)")).setEnabled(False)
+                m.addAction(tr("Ignore All"), lambda wd=word: (w.checker.ignore(wd), w.speller.rehighlight()))
+                m.addAction(tr("Add to Dictionary"), lambda wd=word: (w.checker.add(wd), w.speller.rehighlight()))
                 m.addSeparator()
-        m.addAction("Cut", w.cut)
-        m.addAction("Copy", w.copy)
-        m.addAction("Paste", w.paste)
+        m.addAction(tr("Cut"), w.cut)
+        m.addAction(tr("Copy"), w.copy)
+        m.addAction(tr("Paste"), w.paste)
         m.addSeparator()
-        m.addAction("New Comment", w.add_comment)
-        m.addAction("Link…", w.insert_link)
+        m.addAction(tr("New Comment"), w.add_comment)
+        m.addAction(tr("Link…"), w.insert_link)
         m.exec(e.screenPos())
 
 
@@ -257,7 +259,7 @@ class Group(QFrame):
         self.grid = QGridLayout()
         self.grid.setSpacing(2)
         outer.addLayout(self.grid, 1)
-        lab = QLabel(title)
+        lab = QLabel(tr(title))
         lab.setAlignment(Qt.AlignCenter)
         lab.setObjectName("grouplabel")
         outer.addWidget(lab)
@@ -265,13 +267,13 @@ class Group(QFrame):
 
 def big(text: str, ic: QIcon, slot, tip: str = "") -> QToolButton:
     b = QToolButton()
-    b.setText(text)
+    b.setText(tr(text))
     b.setIcon(ic)
     b.setIconSize(QSize(32, 32))
     b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon if not ic.isNull() else Qt.ToolButtonTextOnly)
     b.setAutoRaise(True)
     b.setMinimumWidth(56)
-    b.setToolTip(tip or text)
+    b.setToolTip(tr(tip) or tr(text))
     if slot:
         b.clicked.connect(slot)
     return b
@@ -280,14 +282,16 @@ def big(text: str, ic: QIcon, slot, tip: str = "") -> QToolButton:
 def small(text: str, slot=None, tip: str = "", checkable: bool = False, ic: QIcon | None = None,
           style: str = "") -> QToolButton:
     b = QToolButton()
-    b.setText(text)
+    b.setText(tr(text))
+    if not any(ch.isalpha() for ch in text):
+        b.setLayoutDirection(Qt.LeftToRight)          # signs such as .0+ keep their order in Arabic
     if ic is not None and not ic.isNull():
         b.setIcon(ic)
         b.setToolButtonStyle(Qt.ToolButtonIconOnly)
     b.setAutoRaise(True)
     b.setCheckable(checkable)
-    b.setToolTip(tip or text)
-    b.setMinimumSize(max(26, 9 * len(text) + 8) if ic is None or ic.isNull() else 26, 24)
+    b.setToolTip(tr(tip) or tr(text))
+    b.setMinimumSize(max(26, 9 * len(tr(text)) + 8) if ic is None or ic.isNull() else 26, 24)
     if style:
         b.setStyleSheet(style)
     if slot:
@@ -328,26 +332,26 @@ class FindReplace(QDialog):
     def __init__(self, win: "Writer", replace: bool) -> None:
         super().__init__(win)
         self.win = win
-        self.setWindowTitle("Find and Replace" if replace else "Find")
+        self.setWindowTitle(tr("Find and Replace") if replace else tr("Find"))
         f = QFormLayout(self)
         self.find = QLineEdit()
         self.repl = QLineEdit()
-        self.case = QCheckBox("Match case")
-        self.whole = QCheckBox("Whole words only")
-        f.addRow("Find what:", self.find)
+        self.case = QCheckBox(tr("Match case"))
+        self.whole = QCheckBox(tr("Whole words only"))
+        f.addRow(tr("Find what:"), self.find)
         if replace:
-            f.addRow("Replace with:", self.repl)
+            f.addRow(tr("Replace with:"), self.repl)
         f.addRow(self.case)
         f.addRow(self.whole)
         self.msg = QLabel()
         f.addRow(self.msg)
         bb = QHBoxLayout()
-        nxt = QPushButton("Find Next"); nxt.clicked.connect(self.next); nxt.setDefault(True)
+        nxt = QPushButton(tr("Find Next")); nxt.clicked.connect(self.next); nxt.setDefault(True)
         bb.addWidget(nxt)
         if replace:
-            r1 = QPushButton("Replace"); r1.clicked.connect(self.replace_one); bb.addWidget(r1)
-            ra = QPushButton("Replace All"); ra.clicked.connect(self.replace_all); bb.addWidget(ra)
-        close = QPushButton("Close"); close.clicked.connect(self.close); bb.addWidget(close)
+            r1 = QPushButton(tr("Replace")); r1.clicked.connect(self.replace_one); bb.addWidget(r1)
+            ra = QPushButton(tr("Replace All")); ra.clicked.connect(self.replace_all); bb.addWidget(ra)
+        close = QPushButton(tr("Close")); close.clicked.connect(self.close); bb.addWidget(close)
         f.addRow(bb)
 
     def flags(self) -> QTextDocument.FindFlag:
@@ -367,7 +371,7 @@ class FindReplace(QDialog):
         if found.isNull():
             found = doc.find(text, 0, self.flags())
         if found.isNull():
-            self.msg.setText("Not found")
+            self.msg.setText(tr("Not found"))
             return False
         self.msg.setText("")
         self.win.set_cursor(found)
@@ -383,18 +387,18 @@ class FindReplace(QDialog):
 
     def replace_all(self) -> None:
         n = self.win.replace_all(self.find.text(), self.repl.text(), self.flags())
-        self.msg.setText(f"Replaced {n} occurrence(s)")
+        self.msg.setText(tr("Replaced {n} occurrence(s)", n=n))
 
 
 class TableDialog(QDialog):
     def __init__(self, parent) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Insert Table")
+        self.setWindowTitle(tr("Insert Table"))
         f = QFormLayout(self)
         self.rows = QSpinBox(); self.rows.setRange(1, 500); self.rows.setValue(2)
         self.cols = QSpinBox(); self.cols.setRange(1, 63); self.cols.setValue(2)
-        self.header = QCheckBox("Header row"); self.header.setChecked(True)
-        f.addRow("Rows:", self.rows); f.addRow("Columns:", self.cols); f.addRow(self.header)
+        self.header = QCheckBox(tr("Header row")); self.header.setChecked(True)
+        f.addRow(tr("Rows:"), self.rows); f.addRow(tr("Columns:"), self.cols); f.addRow(self.header)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept); bb.rejected.connect(self.reject)
         f.addRow(bb)
@@ -527,26 +531,28 @@ class Writer(QMainWindow):
         self.tabs.setObjectName("ribbon")
         self.tabs.setDocumentMode(True)
         self.tabs.setFixedHeight(128)
-        file_btn = QPushButton("FILE")
+        file_btn = QPushButton(tr("FILE"))
         file_btn.setObjectName("filebtn")
         file_btn.setMenu(self._file_menu())
         self.tabs.setCornerWidget(file_btn, Qt.TopLeftCorner)
-        self.tabs.addTab(self._home(), "HOME")
-        self.tabs.addTab(self._insert(), "INSERT")
-        self.tabs.addTab(self._design(), "DESIGN")
-        self.tabs.addTab(self._layout(), "LAYOUT")
-        self.tabs.addTab(self._references(), "REFERENCES")
-        self.tabs.addTab(self._mailings(), "MAILINGS")
-        self.tabs.addTab(self._review(), "REVIEW")
-        self.tabs.addTab(self._view_tab(), "VIEW")
+        self.tabs.addTab(self._home(), tr("HOME"))
+        self.tabs.addTab(self._insert(), tr("INSERT"))
+        self.tabs.addTab(self._design(), tr("DESIGN"))
+        self.tabs.addTab(self._layout(), tr("LAYOUT"))
+        self.tabs.addTab(self._references(), tr("REFERENCES"))
+        self.tabs.addTab(self._mailings(), tr("MAILINGS"))
+        self.tabs.addTab(self._review(), tr("REVIEW"))
+        self.tabs.addTab(self._view_tab(), tr("VIEW"))
         return self.tabs
 
     def _file_menu(self) -> QMenu:
         m = QMenu(self)
         for text, key, slot in (("New", QKeySequence.New, self.new),
+                                ("New from Template…", QKeySequence("Ctrl+Shift+N"), self.new_from_template),
                                 ("Open…", QKeySequence.Open, self.open),
                                 ("Save", QKeySequence.Save, self.save),
                                 ("Save As…", QKeySequence("Ctrl+Shift+S"), self.save_as),
+                                ("Save as Template…", None, self.save_template),
                                 (None, None, None),
                                 ("Export as PDF…", QKeySequence("Ctrl+Shift+E"), self.export_pdf),
                                 ("Print…", QKeySequence.Print, self.print_doc),
@@ -556,7 +562,7 @@ class Writer(QMainWindow):
             if text is None:
                 m.addSeparator()
                 continue
-            a = m.addAction(text, slot)
+            a = m.addAction(tr(text), slot)
             if key is not None:
                 a.setShortcut(key)
                 self.addAction(a)
@@ -612,14 +618,14 @@ class Writer(QMainWindow):
                                                      Qt.AlignRight: "format-justify-right", Qt.AlignJustify: "format-justify-fill"}[al]))
             b.clicked.connect(lambda _=False, a=al: self.align(a))
             self.align_btns[al] = b
-        spacing = QToolButton(); spacing.setText("↕"); spacing.setToolTip("Line and Paragraph Spacing")
+        spacing = QToolButton(); spacing.setText("↕"); spacing.setToolTip(tr("Line and Paragraph Spacing"))
         spacing.setPopupMode(QToolButton.InstantPopup); spacing.setAutoRaise(True)
         sm = QMenu(spacing)
         for s in (1.0, 1.15, 1.5, 2.0, 2.5, 3.0):
             sm.addAction(f"{s:g}", lambda s=s: self.line_spacing(s))
         sm.addSeparator()
-        sm.addAction("Add space before paragraph", lambda: self.block(lambda bf: bf.setTopMargin(bf.topMargin() + 12)))
-        sm.addAction("Remove space after paragraph", lambda: self.block(lambda bf: bf.setBottomMargin(0)))
+        sm.addAction(tr("Add space before paragraph"), lambda: self.block(lambda bf: bf.setTopMargin(bf.topMargin() + 12)))
+        sm.addAction(tr("Remove space after paragraph"), lambda: self.block(lambda bf: bf.setBottomMargin(0)))
         spacing.setMenu(sm)
         para.grid.addWidget(row(*self.align_btns.values(), spacing,
                                 small("▦", self.shading, "Shading (paragraph background)"),
@@ -630,7 +636,7 @@ class Writer(QMainWindow):
         for i, name in enumerate(STYLES):
             s = STYLES[name]
             b = QToolButton()
-            b.setText(f"AaBbCc\n{name}")
+            b.setText("AaBbCc\n" + tr(name))
             b.setCheckable(True)
             b.setFixedSize(78, 52)
             b.setAutoRaise(True)
@@ -652,14 +658,14 @@ class Writer(QMainWindow):
         return tab_page(clip, font, para, styles, edit)
 
     def _case_button(self) -> QToolButton:
-        b = QToolButton(); b.setText("Aa"); b.setToolTip("Change Case")
+        b = QToolButton(); b.setText(tr("Aa")); b.setToolTip(tr("Change Case"))
         b.setPopupMode(QToolButton.InstantPopup); b.setAutoRaise(True)
         m = QMenu(b)
-        m.addAction("Sentence case.", lambda: self.change_case("sentence"))
-        m.addAction("lowercase", lambda: self.change_case("lower"))
-        m.addAction("UPPERCASE", lambda: self.change_case("upper"))
-        m.addAction("Capitalize Each Word", lambda: self.change_case("title"))
-        m.addAction("tOGGLE cASE", lambda: self.change_case("swap"))
+        m.addAction(tr("Sentence case."), lambda: self.change_case("sentence"))
+        m.addAction(tr("lowercase"), lambda: self.change_case("lower"))
+        m.addAction(tr("UPPERCASE"), lambda: self.change_case("upper"))
+        m.addAction(tr("Capitalize Each Word"), lambda: self.change_case("title"))
+        m.addAction(tr("tOGGLE cASE"), lambda: self.change_case("swap"))
         b.setMenu(m)
         return b
 
@@ -678,7 +684,7 @@ class Writer(QMainWindow):
         text.grid.addWidget(big("Date &&\nTime", icon("x-office-calendar"), self.insert_date), 0, 0)
         text.grid.addWidget(big("Text Box", QIcon(), self.insert_textbox), 0, 1)
         sym = Group("Symbols")
-        sb = QToolButton(); sb.setText("Ω\nSymbol"); sb.setPopupMode(QToolButton.InstantPopup); sb.setAutoRaise(True)
+        sb = QToolButton(); sb.setText(tr("Ω\nSymbol")); sb.setPopupMode(QToolButton.InstantPopup); sb.setAutoRaise(True)
         sb.setMinimumWidth(56)
         m = QMenu(sb)
         for ch in "©®™€£¥§¶°±×÷≈≠≤≥∞√πΩµ←→↑↓✓✗•…–—«»":
@@ -707,19 +713,19 @@ class Writer(QMainWindow):
         for i, (label, items, slot) in enumerate((("Margins", list(MARGINS), self.set_margins),
                                                    ("Orientation", ["Portrait", "Landscape"], self.set_orientation),
                                                    ("Size", list(PAGE_SIZES), self.set_page_size))):
-            b = QToolButton(); b.setText(label); b.setPopupMode(QToolButton.InstantPopup); b.setAutoRaise(True)
+            b = QToolButton(); b.setText(tr(label)); b.setPopupMode(QToolButton.InstantPopup); b.setAutoRaise(True)
             b.setMinimumWidth(70)
             m = QMenu(b)
             for it in items:
-                m.addAction(it, lambda it=it, slot=slot: slot(it))
+                m.addAction(tr(it), lambda it=it, slot=slot: slot(it))
             b.setMenu(m)
             setup.grid.addWidget(b, 0, i)
         setup.grid.addWidget(big("Breaks", QIcon(), self.page_break), 0, 3)
-        colb = QToolButton(); colb.setText("Columns"); colb.setPopupMode(QToolButton.InstantPopup); colb.setAutoRaise(True)
+        colb = QToolButton(); colb.setText(tr("Columns")); colb.setPopupMode(QToolButton.InstantPopup); colb.setAutoRaise(True)
         colb.setMinimumWidth(70)
         cm = QMenu(colb)
         for n in (1, 2, 3):
-            cm.addAction(["One", "Two", "Three"][n - 1], lambda n=n: self.columns(n))
+            cm.addAction(tr(["One", "Two", "Three"])[n - 1], lambda n=n: self.columns(n))
         colb.setMenu(cm)
         setup.grid.addWidget(colb, 0, 4)
         para = Group("Paragraph")
@@ -727,8 +733,8 @@ class Writer(QMainWindow):
         self.indent_left.valueChanged.connect(lambda v: self._ui_guard(lambda: self.block(lambda bf: bf.setLeftMargin(v * MM))))
         self.space_after = QSpinBox(); self.space_after.setRange(0, 72); self.space_after.setSuffix(" pt")
         self.space_after.valueChanged.connect(lambda v: self._ui_guard(lambda: self.block(lambda bf: bf.setBottomMargin(v * 96 / 72))))
-        para.grid.addWidget(QLabel("Indent left:"), 0, 0); para.grid.addWidget(self.indent_left, 0, 1)
-        para.grid.addWidget(QLabel("Spacing after:"), 1, 0); para.grid.addWidget(self.space_after, 1, 1)
+        para.grid.addWidget(QLabel(tr("Indent left:")), 0, 0); para.grid.addWidget(self.indent_left, 0, 1)
+        para.grid.addWidget(QLabel(tr("Spacing after:")), 1, 0); para.grid.addWidget(self.space_after, 1, 1)
         tbl = Group("Table")
         tbl.grid.addWidget(small("+ Row", lambda: self.table_op("row"), "Insert row below"), 0, 0)
         tbl.grid.addWidget(small("+ Column", lambda: self.table_op("col"), "Insert column right"), 1, 0)
@@ -750,7 +756,7 @@ class Writer(QMainWindow):
         proof.grid.addWidget(big("Read\nAloud", icon("audio-speakers", "audio-volume-high"), self.read_aloud), 0, 1)
         com = Group("Comments")
         com.grid.addWidget(big("New\nComment", QIcon(), self.add_comment), 0, 0)
-        self.spell_box = QCheckBox("Check spelling as you type")
+        self.spell_box = QCheckBox(tr("Check spelling as you type"))
         self.spell_box.setChecked(self.speller.enabled)
         self.spell_box.setEnabled(self.checker.available)
         self.spell_box.toggled.connect(self.speller.set_enabled)
@@ -776,7 +782,7 @@ class Writer(QMainWindow):
         start.grid.addWidget(big("Select\nRecipients", icon("x-office-address-book", "contact-new"), self.select_recipients,
                                  "Choose a CSV file (save your spreadsheet as CSV)"), 0, 0)
         fields = Group("Write && Insert Fields")
-        self.field_btn = QToolButton(); self.field_btn.setText("Insert Merge\nField")
+        self.field_btn = QToolButton(); self.field_btn.setText(tr("Insert Merge\nField"))
         self.field_btn.setPopupMode(QToolButton.InstantPopup); self.field_btn.setAutoRaise(True)
         self.field_btn.setMinimumWidth(80)
         self.field_btn.setMenu(QMenu(self.field_btn))
@@ -785,7 +791,7 @@ class Writer(QMainWindow):
         fin.grid.addWidget(big("Preview\nResults", QIcon(), lambda: self.do_merge(preview=True)), 0, 0)
         fin.grid.addWidget(big("Finish &&\nMerge", QIcon(), lambda: self.do_merge()), 0, 1)
         fin.grid.addWidget(big("Merge to\nPDF", QIcon(), lambda: self.do_merge(pdf=True)), 0, 2)
-        self.merge_lab = QLabel("No recipients chosen")
+        self.merge_lab = QLabel(tr("No recipients chosen"))
         fin.grid.addWidget(self.merge_lab, 1, 0, 1, 3)
         return tab_page(start, fields, fin)
 
@@ -799,13 +805,13 @@ class Writer(QMainWindow):
         zoom.grid.addWidget(big("100%", icon("zoom-original"), lambda: self.set_zoom(1.0)), 0, 1)
         zoom.grid.addWidget(big("Page\nWidth", icon("zoom-fit-width"), self.fit_width), 0, 2)
         show = Group("Show")
-        dark = QCheckBox("Dark page")
+        dark = QCheckBox(tr("Dark page"))
         dark.toggled.connect(self.set_dark)
         show.grid.addWidget(dark, 0, 0)
-        focus = QCheckBox("Focus mode (hide ribbon)")
+        focus = QCheckBox(tr("Focus mode (hide ribbon)"))
         focus.toggled.connect(lambda on: self.tabs.setFixedHeight(28 if on else 128))
         show.grid.addWidget(focus, 1, 0)
-        self.nav_box = QCheckBox("Navigation pane")
+        self.nav_box = QCheckBox(tr("Navigation pane"))
         self.nav_box.toggled.connect(self.toggle_nav)
         show.grid.addWidget(self.nav_box, 2, 0)
         return tab_page(views, zoom, show)
@@ -813,7 +819,7 @@ class Writer(QMainWindow):
     # ---- navigation pane & reading views ---------------------------------
     def toggle_nav(self, on: bool) -> None:
         if self.nav_dock is None:
-            self.nav_dock = QDockWidget("Navigation", self)
+            self.nav_dock = QDockWidget(tr("Navigation"), self)
             self.nav_list = QListWidget()
             self.nav_list.itemClicked.connect(self._nav_jump)
             self.nav_dock.setWidget(self.nav_list)
@@ -858,7 +864,7 @@ class Writer(QMainWindow):
         self._read_mode = True
         self.tabs.hide()
         self.view.item.setTextInteractionFlags(Qt.TextBrowserInteraction)
-        self.statusBar().showMessage("Read Mode: press Esc to go back to editing", 5000)
+        self.statusBar().showMessage(tr("Read Mode: press Esc to go back to editing"), 5000)
 
     def leave_read_mode(self) -> None:
         if self.isFullScreen():
@@ -875,7 +881,7 @@ class Writer(QMainWindow):
         printer = QPrinter(QPrinter.HighResolution)
         self._printer(printer)
         dlg = QPrintPreviewDialog(printer, self)
-        dlg.setWindowTitle("Print Preview")
+        dlg.setWindowTitle(tr("Print Preview"))
         dlg.paintRequested.connect(self.render_pages)
         dlg.exec()
 
@@ -905,14 +911,14 @@ class Writer(QMainWindow):
     def _update_status(self) -> None:
         if not hasattr(self, "page_lab"):
             return
-        self.page_lab.setText(f"PAGE {self.view.page_of_cursor()} OF {self.view.pages()}")
+        self.page_lab.setText(tr("PAGE {x} OF {view_pages}", x=self.view.page_of_cursor(), view_pages=self.view.pages()))
         c = self.cursor()
         words = mydoc.count_words(self.doc.toPlainText())
         if c.hasSelection():
             sel = mydoc.count_words(c.selection().toPlainText())
-            self.words_lab.setText(f"{sel} OF {words} WORDS")
+            self.words_lab.setText(tr("{sel} OF {words} WORDS", sel=sel, words=words))
         else:
-            self.words_lab.setText(f"{words} WORD{'S' if words != 1 else ''}")
+            self.words_lab.setText(tr("1 WORD") if words == 1 else tr("{words} WORDS", words=words))
 
     # ---- shortcuts & style ----------------------------------------------
     def _shortcuts(self) -> None:
@@ -1074,7 +1080,7 @@ class Writer(QMainWindow):
     def format_painter(self) -> None:
         self._painter_fmt = self.cursor().charFormat()
         QApplication.setOverrideCursor(Qt.IBeamCursor)
-        self.statusBar().showMessage("Format Painter: select the text to format", 4000)
+        self.statusBar().showMessage(tr("Format Painter: select the text to format"), 4000)
 
     def align(self, a) -> None:
         self.block(lambda bf: bf.setAlignment(a))
@@ -1199,7 +1205,7 @@ class Writer(QMainWindow):
             self.doc.rootFrame().setFrameFormat(fmt)
 
     def watermark(self) -> None:
-        text, ok = QInputDialog.getText(self, "Watermark", "Watermark text (shown at the top of the document):", text="DRAFT")
+        text, ok = QInputDialog.getText(self, tr("Watermark"), tr("Watermark text (shown at the top of the document):"), text=tr("DRAFT"))
         if ok and text:
             c = QTextCursor(self.doc)
             c.movePosition(QTextCursor.Start)
@@ -1246,7 +1252,7 @@ class Writer(QMainWindow):
         c = self.cursor()
         t = c.currentTable()
         if t is None:
-            self.statusBar().showMessage("Put the cursor inside a table first", 3000)
+            self.statusBar().showMessage(tr("Put the cursor inside a table first"), 3000)
             return
         cell = t.cellAt(c)
         if op == "row":
@@ -1262,13 +1268,13 @@ class Writer(QMainWindow):
 
     def insert_picture(self, path: str | None = None) -> None:
         if not path:
-            path, _ = QFileDialog.getOpenFileName(self, "Insert Picture", str(Path.home() / "Pictures"),
+            path, _ = QFileDialog.getOpenFileName(self, tr("Insert Picture"), str(Path.home() / "Pictures"),
                                                   "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp *.svg)")
         if not path:
             return
         img = QImage(path)
         if img.isNull():
-            QMessageBox.warning(self, APP, "That picture could not be opened.")
+            QMessageBox.warning(self, APP, tr("That picture could not be opened."))
             return
         name = f"media/{uuid.uuid4().hex[:10]}.png"
         self.doc.addResource(QTextDocument.ImageResource, QUrl(name), img)
@@ -1288,11 +1294,11 @@ class Writer(QMainWindow):
     def insert_link(self) -> None:
         c = self.cursor()
         text = c.selectedText()
-        url, ok = QInputDialog.getText(self, "Insert Hyperlink", "Address:", text="https://")
+        url, ok = QInputDialog.getText(self, tr("Insert Hyperlink"), tr("Address:"), text="https://")
         if not ok or not url.strip():
             return
         if not text:
-            text, ok = QInputDialog.getText(self, "Insert Hyperlink", "Text to display:", text=url)
+            text, ok = QInputDialog.getText(self, tr("Insert Hyperlink"), tr("Text to display:"), text=url)
             if not ok:
                 return
         f = QTextCharFormat()
@@ -1324,7 +1330,7 @@ class Writer(QMainWindow):
                 heads.append((lvl, b.text().strip(), b.position()))
             b = b.next()
         if not heads:
-            QMessageBox.information(self, APP, "Use Heading 1, 2 or 3 styles first; their text becomes the contents.")
+            QMessageBox.information(self, APP, tr("Use Heading 1, 2 or 3 styles first; their text becomes the contents."))
             return
         c = self.cursor()
         c.beginEditBlock()
@@ -1339,7 +1345,7 @@ class Writer(QMainWindow):
         c.endEditBlock()
 
     def insert_footnote(self) -> None:
-        text, ok = QInputDialog.getText(self, "Footnote", "Footnote text:")
+        text, ok = QInputDialog.getText(self, tr("Footnote"), tr("Footnote text:"))
         if not ok or not text:
             return
         self._fn = getattr(self, "_fn", 0) + 1
@@ -1357,12 +1363,8 @@ class Writer(QMainWindow):
     def word_count_dialog(self) -> None:
         text = self.doc.toPlainText()
         paras = sum(1 for p in text.split("\n") if p.strip())
-        QMessageBox.information(self, "Word Count",
-                                f"Pages\t\t{self.view.pages()}\n"
-                                f"Words\t\t{mydoc.count_words(text)}\n"
-                                f"Characters (no spaces)\t{len(''.join(text.split()))}\n"
-                                f"Characters (with spaces)\t{len(text)}\n"
-                                f"Paragraphs\t\t{paras}")
+        QMessageBox.information(self, tr("Word Count"),
+                                tr("Pages\t\t{view_pages}\nWords\t\t{x}\nCharacters (no spaces)\t{join_text_split}\nCharacters (with spaces)\t{x2}\nParagraphs\t\t{paras}", view_pages=self.view.pages(), x=mydoc.count_words(text), join_text_split=len(''.join(text.split())), x2=len(text), paras=paras))
 
     def read_aloud(self) -> None:
         c = self.cursor()
@@ -1371,14 +1373,14 @@ class Writer(QMainWindow):
             if shutil.which(cmd[0]):
                 subprocess.Popen(cmd + [text[:5000]], start_new_session=True)
                 return
-        QMessageBox.information(self, APP, "Install speech-dispatcher or espeak-ng to use Read Aloud.")
+        QMessageBox.information(self, APP, tr("Install speech-dispatcher or espeak-ng to use Read Aloud."))
 
     def add_comment(self) -> None:
         c = self.cursor()
         if not c.hasSelection():
-            QMessageBox.information(self, APP, "Select the text you want to comment on first.")
+            QMessageBox.information(self, APP, tr("Select the text you want to comment on first."))
             return
-        text, ok = QInputDialog.getText(self, "New Comment", "Comment:")
+        text, ok = QInputDialog.getText(self, tr("New Comment"), tr("Comment:"))
         if ok and text:
             f = QTextCharFormat()
             f.setBackground(QColor("#ffe7a3"))
@@ -1387,7 +1389,7 @@ class Writer(QMainWindow):
 
     def set_read_only(self, on: bool) -> None:
         self.view.item.setTextInteractionFlags(Qt.TextBrowserInteraction if on else Qt.TextEditorInteraction)
-        self.statusBar().showMessage("Editing restricted (read-only)" if on else "Editing allowed", 3000)
+        self.statusBar().showMessage(tr("Editing restricted (read-only)") if on else tr("Editing allowed"), 3000)
 
     # ---- view ------------------------------------------------------------
     def set_zoom(self, z: float) -> None:
@@ -1398,7 +1400,7 @@ class Writer(QMainWindow):
         self._updating = False
 
     def zoom_dialog(self) -> None:
-        v, ok = QInputDialog.getInt(self, "Zoom", "Percent:", round(self.view.zoom * 100), 25, 400)
+        v, ok = QInputDialog.getInt(self, tr("Zoom"), tr("Percent:"), round(self.view.zoom * 100), 25, 400)
         if ok:
             self.set_zoom(v / 100)
 
@@ -1477,8 +1479,29 @@ class Writer(QMainWindow):
         w.show()
         _windows.append(w)
 
+    def new_from_template(self) -> None:
+        from . import gallery
+        got = gallery.use(self, "write")
+        if got:
+            t, p, folder = got
+            w = self if self.path is None and not self.doc.isModified() and not self.doc.toPlainText().strip() else Writer()
+            w.open_path(p)
+            folder.cleanup()
+            w.path, w.untitled = None, t.name
+            w.meta.pop("created", None)
+            w._title()
+            if w is not self:
+                w.show()
+                _windows.append(w)
+
+    def save_template(self) -> None:
+        from . import gallery
+        p = gallery.save_as_template(self, "write", self.path.stem if self.path else self.untitled, lambda p: mydoc.save(p, self.to_mydoc()))
+        if p:
+            self.statusBar().showMessage(tr("Saved the template {stem}", stem=p.stem), 4000)
+
     def open(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Open", str(Path.home() / "Documents"), OPEN_FILTERS)
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open"), str(Path.home() / "Documents"), OPEN_FILTERS)
         if path:
             if self.path is None and not self.doc.isModified() and not self.doc.toPlainText().strip():
                 self.open_path(Path(path))
@@ -1497,7 +1520,7 @@ class Writer(QMainWindow):
                     self.doc.addResource(QTextDocument.ImageResource, QUrl(f"media/{name}"), img)
                     self._images = getattr(self, "_images", {})
                     self._images[f"media/{name}"] = img
-                self.doc.setHtml(d.html)
+                set_html(self.doc, d.html)
                 self.meta = d.meta
                 track.import_marks(self.doc, d.meta.get("track", []))
                 page = d.meta.get("page", {})
@@ -1506,17 +1529,17 @@ class Writer(QMainWindow):
                 self.margin_name = page.get("margins", "Normal") if page.get("margins") in MARGINS else "Normal"
                 self._apply_page()
             elif ext in (".html", ".htm"):
-                self.doc.setHtml(path.read_text(encoding="utf-8", errors="replace"))
+                set_html(self.doc, path.read_text(encoding="utf-8", errors="replace"))
             elif ext == ".md":
                 self.doc.setMarkdown(path.read_text(encoding="utf-8", errors="replace"))
             elif ext == ".txt":
                 self.doc.setPlainText(path.read_text(encoding="utf-8", errors="replace"))
-            elif ext in (".odt", ".docx", ".doc", ".rtf"):
-                self.doc.setHtml(self._convert_in(path))
+            elif ext in (".odt", ".ott", ".fodt", ".docx", ".docm", ".dotx", ".dotm", ".doc", ".dot", ".rtf"):
+                self._bring_in(path)
             else:
-                raise ValueError(f"Unsupported file type {ext}")
+                raise ValueError(tr("Unsupported file type {ext}", ext=ext))
         except (mydoc.MyDocError, OSError, ValueError, RuntimeError) as exc:
-            QMessageBox.warning(self, APP, f"Could not open {path.name}:\n{exc}")
+            QMessageBox.warning(self, APP, tr("Could not open {name}:\n{exc}", name=path.name, exc=exc))
             return
         self.path = path if ext == ".mydoc" else None
         if ext != ".mydoc":
@@ -1525,21 +1548,27 @@ class Writer(QMainWindow):
         self.doc.setModified(False)
         self._title()
 
-    @staticmethod
-    def _soffice() -> str:
-        for c in ("soffice", "libreoffice"):
-            if shutil.which(c):
-                return c
-        raise RuntimeError("Opening Word/OpenDocument files needs LibreOffice, which is not installed.")
-
-    def _convert_in(self, path: Path) -> str:
-        with tempfile.TemporaryDirectory() as td:
-            subprocess.run([self._soffice(), "--headless", "--convert-to", "html:XHTML Writer File:UTF8",
-                            "--outdir", td, str(path)], check=True, capture_output=True, timeout=120)
-            out = next(Path(td).glob("*.html"), None) or next(Path(td).glob("*.xhtml"), None)
-            if out is None:
-                raise RuntimeError("Conversion failed")
-            return out.read_text(encoding="utf-8", errors="replace")
+    def _bring_in(self, path: Path) -> None:
+        """A Word, OpenDocument or rich text file, read by our own readers (formats/)."""
+        t = formats.read_text(path)
+        self._images = {}
+        for name, data in t.media.items():
+            img = QImage.fromData(data)
+            if img.isNull():
+                t.miss("some pictures (in a kind Future Write can't show)")
+                continue
+            self.doc.addResource(QTextDocument.ImageResource, QUrl(f"media/{name}"), img)
+            self._images[f"media/{name}"] = img
+        set_html(self.doc, t.html)
+        self.meta = {k: v for k, v in (("title", t.title), ("author", t.author), ("header", t.header), ("footer", t.footer)) if v}
+        w, h = t.page.get("w_mm") or 0, t.page.get("h_mm") or 0
+        if w > 20 and h > 20:
+            self.orientation = "Landscape" if w > h else "Portrait"
+            short, long = min(w, h), max(w, h)
+            self.page_name = min(PAGE_SIZES, key=lambda n: abs(PAGE_SIZES[n][0] - short) + abs(PAGE_SIZES[n][1] - long))
+        if t.page.get("margin_mm") is not None:
+            self.margin_name = min(MARGINS, key=lambda n: abs(MARGINS[n] - t.page["margin_mm"]))
+        formats_note.show(self, APP, path.name, t.lost)
 
     def save(self) -> bool:
         if self.path is None:
@@ -1548,7 +1577,7 @@ class Writer(QMainWindow):
 
     def save_as(self) -> bool:
         start = str((Path.home() / "Documents" / (self.untitled + ".mydoc")) if self.path is None else self.path)
-        path, flt = QFileDialog.getSaveFileName(self, "Save As", start, FILTERS)
+        path, flt = QFileDialog.getSaveFileName(self, tr("Save As"), start, FILTERS)
         if not path:
             return False
         p = Path(path)
@@ -1583,12 +1612,12 @@ class Writer(QMainWindow):
                 if not w.write(self.doc):
                     raise OSError("Could not write OpenDocument file")
             elif ext == ".docx":
-                with tempfile.TemporaryDirectory() as td:
-                    odt = Path(td) / (p.stem + ".odt")
-                    QTextDocumentWriter(str(odt), QByteArray(b"odf")).write(self.doc)
-                    subprocess.run([self._soffice(), "--headless", "--convert-to", "docx", "--outdir", td, str(odt)],
-                                   check=True, capture_output=True, timeout=120)
-                    shutil.move(str(Path(td) / (p.stem + ".docx")), p)
+                w, h = PAGE_SIZES[self.page_name]
+                if self.orientation == "Landscape":
+                    w, h = h, w
+                formats.write_docx(self.doc, p, w_mm=w, h_mm=h, margin_mm=MARGINS[self.margin_name],
+                                   header=self.meta.get("header", ""), footer=self.meta.get("footer", ""),
+                                   title=self.meta.get("title") or p.stem, author=self.meta.get("author") or os.environ.get("USER", ""))
             elif ext in (".html", ".htm"):
                 p.write_text(self.doc.toHtml(), encoding="utf-8")
             elif ext == ".md":
@@ -1598,11 +1627,11 @@ class Writer(QMainWindow):
             elif ext == ".pdf":
                 self._pdf(p)
             else:
-                raise OSError(f"Unknown file type {ext}")
-        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
-            QMessageBox.warning(self, APP, f"Could not save {p.name}:\n{exc}")
+                raise OSError(tr("Unknown file type {ext}", ext=ext))
+        except (OSError, RuntimeError, ValueError) as exc:
+            QMessageBox.warning(self, APP, tr("Could not save {name}:\n{exc}", name=p.name, exc=exc))
             return False
-        self.statusBar().showMessage(f"Saved {p}", 4000)
+        self.statusBar().showMessage(tr("Saved {x}", x=p), 4000)
         self._title()
         return True
 
@@ -1621,7 +1650,7 @@ class Writer(QMainWindow):
 
     def export_pdf(self) -> None:
         start = str(Path.home() / "Documents" / ((self.path.stem if self.path else self.untitled) + ".pdf"))
-        path, _ = QFileDialog.getSaveFileName(self, "Export as PDF", start, "PDF (*.pdf)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Export as PDF"), start, "PDF (*.pdf)")
         if path:
             self.write(Path(path) if path.lower().endswith(".pdf") else Path(path + ".pdf"))
 
@@ -1633,11 +1662,11 @@ class Writer(QMainWindow):
 
     def properties(self) -> None:
         d = QDialog(self)
-        d.setWindowTitle("Document Properties")
+        d.setWindowTitle(tr("Document Properties"))
         f = QFormLayout(d)
         title = QLineEdit(self.meta.get("title", "")); author = QLineEdit(self.meta.get("author", os.environ.get("USER", "")))
-        f.addRow("Title:", title); f.addRow("Author:", author)
-        f.addRow("Created:", QLabel(self.meta.get("created", "not saved yet")))
+        f.addRow(tr("Title:"), tr(title)); f.addRow(tr("Author:"), author)
+        f.addRow(tr("Created:"), QLabel(self.meta.get("created", "not saved yet")))
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(d.accept); bb.rejected.connect(d.reject); f.addRow(bb)
         if d.exec() == QDialog.Accepted:
@@ -1681,9 +1710,9 @@ class Writer(QMainWindow):
 
     def edit_hf(self, which: str) -> None:
         text, ok = QInputDialog.getText(
-            self, which.capitalize(),
-            f"{which.capitalize()} text. Use | to split into left | centre | right.\n"
-            "Fields: {page}, {pages}, {date}, {title}", text=self.meta.get(which, ""))
+            self, tr("Header") if which == "header" else tr("Footer"),
+            (tr("Text at the top of each page.") if which == "header" else tr("Text at the foot of each page.")) + " "
+            + tr("Use | to split into left | centre | right.\nFields: {codes}", codes="{page}, {pages}, {date}, {title}"), text=self.meta.get(which, ""))
         if ok:
             self.meta[which] = text
             self.doc.setModified(True)
@@ -1740,7 +1769,7 @@ class Writer(QMainWindow):
     # ---- spelling --------------------------------------------------------
     def next_spelling(self) -> None:
         if not self.checker.available:
-            QMessageBox.information(self, APP, "No spelling dictionary is installed (install hunspell-en-gb).")
+            QMessageBox.information(self, APP, tr("No spelling dictionary is installed (install hunspell-en-gb)."))
             return
         b = self.cursor().block()
         start = self.cursor().positionInBlock()
@@ -1753,53 +1782,53 @@ class Writer(QMainWindow):
                         c.setPosition(b.position() + pos + length, QTextCursor.KeepAnchor)
                         self.set_cursor(c)
                         sug = ", ".join(self.checker.suggest(_w)) or "no suggestions"
-                        self.statusBar().showMessage(f"Not in dictionary: {_w}  Suggestions: {sug}  (right-click to fix)", 8000)
+                        self.statusBar().showMessage(tr("Not in dictionary: {w}  Suggestions: {sug}  (right-click to fix)", w=_w, sug=sug), 8000)
                         return
                 b, start = b.next(), 0
             b = self.doc.begin()
-        self.statusBar().showMessage("Spelling check complete: no mistakes found", 4000)
+        self.statusBar().showMessage(tr("Spelling check complete: no mistakes found"), 4000)
 
     # ---- track changes ---------------------------------------------------
     def set_tracking(self, on: bool) -> None:
         self.tracking = on
-        self.statusBar().showMessage("Track Changes is ON: edits are marked" if on else "Track Changes is off", 4000)
+        self.statusBar().showMessage(tr("Track Changes is ON: edits are marked") if on else tr("Track Changes is off"), 4000)
 
     def accept_changes(self) -> None:
         n = track.accept_all(self.doc)
-        self.statusBar().showMessage(f"Accepted {n} change(s)", 4000)
+        self.statusBar().showMessage(tr("Accepted {n} change(s)", n=n), 4000)
 
     def reject_changes(self) -> None:
         n = track.reject_all(self.doc)
-        self.statusBar().showMessage(f"Rejected {n} change(s)", 4000)
+        self.statusBar().showMessage(tr("Rejected {n} change(s)", n=n), 4000)
 
     # ---- mail merge ------------------------------------------------------
     def select_recipients(self, path: str | None = None) -> None:
         if not path:
-            path, _ = QFileDialog.getOpenFileName(self, "Select Recipients", str(Path.home() / "Documents"),
+            path, _ = QFileDialog.getOpenFileName(self, tr("Select Recipients"), str(Path.home() / "Documents"),
                                                   "Recipient list (*.csv *.tsv *.txt)")
         if not path:
             return
         try:
             self.recipients = mailmerge.read_csv(path)
         except (OSError, UnicodeError) as exc:
-            QMessageBox.warning(self, APP, f"Could not read {path}:\n{exc}")
+            QMessageBox.warning(self, APP, tr("Could not read {x}:\n{exc}", x=path, exc=exc))
             return
         headers, rows = self.recipients
         m = self.field_btn.menu()
         m.clear()
         for h in headers:
             m.addAction(h, lambda h=h: self.cursor().insertText(f"«{h}»"))
-        self.merge_lab.setText(f"{len(rows)} recipients, {len(headers)} fields")
+        self.merge_lab.setText(tr("{rows} recipients, {headers} fields", rows=len(rows), headers=len(headers)))
 
     def do_merge(self, preview: bool = False, pdf: bool = False) -> None:
         headers, rows = self.recipients
         if not rows:
-            QMessageBox.information(self, APP, "Choose recipients first (Mailings > Select Recipients).")
+            QMessageBox.information(self, APP, tr("Choose recipients first (Mailings > Select Recipients)."))
             return
         rows = rows[:1] if preview else rows
         merged = mailmerge.merge(self.doc, rows)
         w = Writer()
-        w.doc.setHtml(merged.toHtml())
+        set_html(w.doc, merged.toHtml())
         w.untitled = (self.path.stem if self.path else self.untitled) + (" (preview)" if preview else " (merged)")
         w.page_name, w.orientation, w.margin_name = self.page_name, self.orientation, self.margin_name
         w.meta.update({k: self.meta[k] for k in ("header", "footer") if k in self.meta})
@@ -1808,7 +1837,7 @@ class Writer(QMainWindow):
         w._title()
         if pdf:
             start = str(Path.home() / "Documents" / (w.untitled + ".pdf"))
-            path, _ = QFileDialog.getSaveFileName(self, "Merge to PDF", start, "PDF (*.pdf)")
+            path, _ = QFileDialog.getSaveFileName(self, tr("Merge to PDF"), start, "PDF (*.pdf)")
             if path:
                 w.write(Path(path))
             w.doc.setModified(False)
@@ -1819,7 +1848,7 @@ class Writer(QMainWindow):
 
     def closeEvent(self, e) -> None:
         if self.doc.isModified() and self.doc.toPlainText().strip():
-            r = QMessageBox.question(self, APP, f"Save changes to {self.path.name if self.path else self.untitled}?",
+            r = QMessageBox.question(self, APP, tr("Save changes to {x}?", x=self.path.name if self.path else self.untitled),
                                      QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
             if r == QMessageBox.Cancel or (r == QMessageBox.Save and not self.save()):
                 e.ignore()
@@ -1845,10 +1874,10 @@ def restore_recovered(f: Path, dest_dir: Path | None = None) -> Path:
     """Move a recovery copy to Documents as '<name> (recovered).mydoc' and return the new path."""
     dest_dir = dest_dir or (Path.home() / "Documents")
     dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / f"{f.stem} (recovered).mydoc"
+    dest = dest_dir / tr("{f_stem} (recovered).mydoc", f_stem=f.stem)
     n = 2
     while dest.exists():
-        dest = dest_dir / f"{f.stem} (recovered {n}).mydoc"
+        dest = dest_dir / tr("{f_stem} (recovered {n}).mydoc", f_stem=f.stem, n=n)
         n += 1
     f.replace(dest)
     return dest
@@ -1859,8 +1888,7 @@ def _offer_recovery() -> list[Path]:
     if not files:
         return []
     names = "\n".join(f"  • {f.stem}" for f in files)
-    r = QMessageBox.question(None, APP, f"Future Write closed unexpectedly last time.\n"
-                             f"These documents were recovered:\n{names}\n\nRestore them to your Documents folder?",
+    r = QMessageBox.question(None, APP, tr("Future Write closed unexpectedly last time.\nThese documents were recovered:\n{names}\n\nRestore them to your Documents folder?", names=names),
                              QMessageBox.Yes | QMessageBox.Discard)
     if r == QMessageBox.Yes:
         return [restore_recovered(f) for f in files]

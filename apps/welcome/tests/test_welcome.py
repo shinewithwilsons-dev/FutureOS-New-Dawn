@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 import json
 import os
 
@@ -124,7 +125,8 @@ def test_wizard(tmp_path, monkeypatch):
     w.walls.setCurrentRow(0)
     w.forward()                                 # applies look
     assert theme.load().accent == "Lagoon" and theme.load().wallpaper.endswith("dawn.png")
-    assert ["plasma-apply-colorscheme", "BreezeDark"] in r.log and any("0,137,123" in c for c in r.log[-6:] for c in [" ".join(c)])
+    assert ["plasma-apply-colorscheme", "FutureGlassDark"] in r.log and any("0,137,123" in " ".join(c) for c in r.log)
+    assert ["future-glass", "set", "auto"] in r.log
     assert w.nets.count() == 1
     w.nets.setCurrentRow(0)
     w.wifi_pw.setText("secret99")

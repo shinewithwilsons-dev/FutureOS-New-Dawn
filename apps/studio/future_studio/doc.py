@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Photo image model: layers, blend modes, selections and file formats.
 
 .myphoto is a ZIP archive:
@@ -28,6 +29,7 @@ from pathlib import Path, PurePosixPath
 import numpy as np
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QImageReader, QPainter, QPainterPath, QTransform
+from future_lang import tr
 
 MIMETYPE = "application/x-future-myphoto"
 VERSION = 1
@@ -78,10 +80,10 @@ def read_image(data: bytes) -> QImage:
     r.setAutoTransform(True)
     size = r.size()
     if size.isValid() and size.width() * size.height() > MAX_PIXELS:
-        raise PhotoError("That picture is too large")
+        raise PhotoError(tr("That picture is too large"))
     img = r.read()
     if img.isNull():
-        raise PhotoError(f"Could not read the picture: {r.errorString()}")
+        raise PhotoError(tr("Could not read the picture: {r_errorstring}", r_errorstring=r.errorString()))
     return img.convertToFormat(FMT)
 
 
@@ -230,7 +232,7 @@ class Photo:
 
     # ---- layers ------------------------------------------------------------
     def add_layer(self, name: str | None = None, img: QImage | None = None, above: int | None = None) -> Layer:
-        L = Layer(name or f"Layer {len(self.layers)}", img if img is not None else blank(self.width, self.height))
+        L = Layer(name or tr("Layer {layers}", layers=len(self.layers)), img if img is not None else blank(self.width, self.height))
         at = (self.active if above is None else above) + 1
         self.layers.insert(at, L)
         self.active = at
@@ -486,30 +488,30 @@ class Photo:
         try:
             z = zipfile.ZipFile(path)
         except (zipfile.BadZipFile, OSError) as exc:
-            raise PhotoError(f"Not a {ext} file: {exc}") from exc
+            raise PhotoError(tr("Not a {ext} file: {exc}", ext=ext, exc=exc)) from exc
         with z:
             names = set(z.namelist())
             for info in z.infolist():
                 if info.file_size > MAX_MEMBER:
-                    raise PhotoError(f"{info.filename} is too large")
+                    raise PhotoError(tr("{info_filename} is too large", info_filename=info.filename))
             mt = z.read("mimetype").decode(errors="replace").strip() if "mimetype" in names else ""
 
             def member(name: str) -> bytes:
                 name = str(PurePosixPath(name.replace("\\", "/")))
                 if name.startswith(("/", "..")) or "/../" in name or name not in names:
-                    raise PhotoError(f"Missing or unsafe layer file {name!r}")
+                    raise PhotoError(tr("Missing or unsafe layer file {name!r}", name=name))
                 return z.read(name)
 
             if ext == ".myphoto":
                 if mt != MIMETYPE:
-                    raise PhotoError("Not a .myphoto file (missing or wrong mimetype)")
+                    raise PhotoError(tr("Not a .myphoto file (missing or wrong mimetype)"))
                 meta = json.loads(z.read("meta.json")) if "meta.json" in names else {}
                 if int(meta.get("version", 1)) > VERSION:
-                    raise PhotoError("This picture was made by a newer Future Photo")
+                    raise PhotoError(tr("This picture was made by a newer Future Photo"))
                 stack = json.loads(z.read("stack.json"))
                 w, h = int(meta["width"]), int(meta["height"])
                 if w * h > MAX_PIXELS or w < 1 or h < 1:
-                    raise PhotoError("Bad picture size")
+                    raise PhotoError(tr("Bad picture size"))
                 p = cls(w, h, meta=meta)
                 from . import filters as F
                 for d in stack.get("layers", []):
@@ -537,11 +539,11 @@ class Photo:
                 p.active = min(max(0, int(stack.get("active", 0))), max(0, len(p.layers) - 1))
             else:
                 if mt != "image/openraster":
-                    raise PhotoError("Not an OpenRaster file")
+                    raise PhotoError(tr("Not an OpenRaster file"))
                 root = ET.fromstring(z.read("stack.xml"))
                 w, h = int(root.get("w")), int(root.get("h"))
                 if w * h > MAX_PIXELS or w < 1 or h < 1:
-                    raise PhotoError("Bad picture size")
+                    raise PhotoError(tr("Bad picture size"))
                 p = cls(w, h)
                 for el in reversed(list(root.iter("layer"))):           # bottom first
                     src = read_image(member(el.get("src", "")))
@@ -565,7 +567,7 @@ class Photo:
         if ext in (".jpg", ".jpeg", ".bmp"):
             img = img.convertToFormat(QImage.Format_RGB32)
         if not img.save(str(path), None, quality):
-            raise PhotoError(f"Could not save {path.name}")
+            raise PhotoError(tr("Could not save {name}", name=path.name))
 
 
 def _fit(img: QImage, w: int, h: int) -> QImage:

@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Sheets formula engine.
 
 Safe (no eval): a tokenizer, a recursive-descent parser that builds a small
@@ -559,6 +560,23 @@ class Evaluator:
                 return v
             except (FormulaError, ZeroDivisionError, ValueError):
                 return self.ev(n.args[1])
+        if name in ("ISERROR", "ISERR", "ISNA", "IFNA"):
+            try:
+                v = self.ev(n.args[0])
+                code = v if isinstance(v, str) and v in ERRORS else ""
+            except FormulaError as e:
+                v, code = None, e.code
+            except (ZeroDivisionError, ValueError, OverflowError) as e:
+                v, code = None, "#DIV/0!" if isinstance(e, ZeroDivisionError) else "#NUM!"
+            if name == "IFNA":
+                if code == "#N/A":
+                    return self.ev(n.args[1])
+                if code:
+                    raise FormulaError(code)
+                return v
+            if name == "ISNA":
+                return code == "#N/A"
+            return bool(code) and (name == "ISERROR" or code != "#N/A")
         fn = FUNCS.get(name)
         if fn is None:
             raise FormulaError("#NAME?")
@@ -677,3 +695,6 @@ FUNCTION_HELP = {
     "MEDIAN": "MEDIAN(range)", "PRODUCT": "PRODUCT(range)", "ABS": "ABS(number)", "SQRT": "SQRT(number)",
     "MOD": "MOD(number, divisor)", "POWER": "POWER(number, power)", "INT": "INT(number)",
 }
+
+from . import functions as _functions  # noqa: E402  (it needs everything above)
+_functions.install()

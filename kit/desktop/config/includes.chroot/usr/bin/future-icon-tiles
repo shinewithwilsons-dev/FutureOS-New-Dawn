@@ -1,0 +1,108 @@
+#!/opt/future-apps/venv/bin/python
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+"""Future Glass: put the icons of other makers' apps on our glass tile, so the menu and the bar match.
+
+The logo itself is never redrawn, recoloured or cut: it is only placed, whole, on a tile behind it. At the
+small sizes (under 32 pixels) there is no room for both, so the logo is used just as it is. Runs when the
+system is made and again when an app is installed or removed (future-icon-tiles.path)."""
+import configparser
+import os
+import sys
+from pathlib import Path
+
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+from PySide6.QtCore import QRectF, QSize, Qt  # noqa: E402
+from PySide6.QtGui import QGuiApplication, QIcon, QImage, QPainter  # noqa: E402
+from PySide6.QtSvg import QSvgRenderer  # noqa: E402
+
+OUT = Path(os.environ.get("FUTURE_ICON_OUT", "/usr/share/icons/FutureGlass"))
+TILE = "/usr/share/future-os/icon-tile.svg"
+APPS = ["/usr/share/applications", "/usr/local/share/applications", "/var/lib/flatpak/exports/share/applications"]
+ICONS = ["/usr/share/icons", "/usr/local/share/icons", "/var/lib/flatpak/exports/share/icons"]
+SIZES = (32, 48, 64, 128, 256)             # logo on a tile, the same for light and dark
+SMALL = (16, 22, 24)                       # the logo alone; one-colour logos differ between light and dark
+THEMES = {"FutureGlass": "breeze", "FutureGlassDark": "breeze-dark"}
+
+
+def wanted() -> dict[str, float]:
+    """Icon name -> when its app was last changed, for every app in the menu that isn't ours."""
+    found: dict[str, float] = {}
+    for d in APPS:
+        for f in sorted(Path(d).glob("*.desktop")) if Path(d).is_dir() else []:
+            c = configparser.RawConfigParser(strict=False, interpolation=None)
+            c.optionxform = str
+            try:
+                c.read_string(f.read_text(encoding="utf-8", errors="replace"))
+                e = c["Desktop Entry"]
+                when = f.stat().st_mtime
+            except (OSError, KeyError, configparser.Error):
+                continue
+            name = e.get("Icon", "").strip()
+            if e.get("Type", "Application") != "Application" or e.get("NoDisplay", "").lower() == "true":
+                continue
+            if not name or "/" in name or name.startswith(("future-", ".")):
+                continue
+            found[name] = max(when, found.get(name, 0))
+    return found
+
+
+def picture(icon: QIcon, size: int) -> QImage:
+    img = icon.pixmap(QSize(size, size), 1.0).toImage()
+    if not img.isNull() and max(img.width(), img.height()) < size:       # only small pictures exist: enlarge smoothly
+        img = img.scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    return img
+
+
+def main() -> int:
+    app = QGuiApplication([])  # noqa: F841 - Qt needs it to exist
+    QIcon.setThemeSearchPaths(ICONS)
+    QIcon.setFallbackSearchPaths(["/usr/share/pixmaps"])
+    QIcon.setThemeName("breeze")                                         # the original logos, never our own tiles
+    tile, names, made = QSvgRenderer(TILE), wanted(), 0
+    if not tile.isValid():
+        print("future-icon-tiles: the tile picture is missing", file=sys.stderr)
+        return 1
+    folders = {(OUT, size): OUT / str(size) for size in SIZES}
+    folders |= {(OUT.with_name(t), size): OUT.with_name(t) / f"logo-{size}" for t in THEMES for size in SMALL}
+    for d in folders.values():
+        d.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        last = OUT / "256" / f"{name}.png"
+        if last.exists() and last.stat().st_mtime >= names[name] and "--all" not in sys.argv:
+            continue
+        icon = QIcon.fromTheme(name)
+        if icon.isNull():
+            continue
+        for (theme, size), folder in folders.items():
+            QIcon.setThemeName(THEMES.get(theme.name, "breeze"))
+            img = QImage(size, size, QImage.Format_ARGB32_Premultiplied)
+            img.fill(Qt.transparent)
+            q = QPainter(img)
+            q.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+            if size in SIZES:
+                tile.render(q, QRectF(0, 0, size, size))
+            logo = picture(QIcon.fromTheme(name), round(size * 0.62) if size in SIZES else size)
+            y = (size - logo.height()) / 2 - (size * 0.008 if size in SIZES else 0)
+            q.drawImage(round((size - logo.width()) / 2), round(y), logo)
+            q.end()
+            new = folder / f".{name}.png"
+            img.save(str(new), "PNG")
+            os.replace(new, folder / f"{name}.png")
+        QIcon.setThemeName("breeze")
+        made += 1
+    gone = 0
+    for f in (OUT / "256").glob("*.png"):                                # apps that were removed
+        if f.stem not in names:
+            for d in folders.values():
+                (d / f.name).unlink(missing_ok=True)
+            gone += 1
+    if made or gone:
+        for t in (OUT, OUT.with_name("FutureGlassDark")):                # tells running programs to look again
+            if t.is_dir():
+                os.utime(t)
+    print(f"future-icon-tiles: {made} made, {gone} removed, {len(names)} apps")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

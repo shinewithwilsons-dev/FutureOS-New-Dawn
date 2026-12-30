@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """SVG reading and writing for Future Vector.
 
 Future Vector keeps drawings as plain SVG, so every file opens in browsers, Inkscape and other
@@ -17,6 +18,7 @@ from dataclasses import dataclass, field
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QGradient, QLinearGradient, QPainterPath, QRadialGradient, QTransform
+from future_lang import tr
 
 SVG_NS = "http://www.w3.org/2000/svg"
 XLINK = "{http://www.w3.org/1999/xlink}href"
@@ -517,15 +519,15 @@ def read_svg(data: bytes | str) -> Drawing:
     if isinstance(data, str):
         data = data.encode()
     if len(data) > MAX_BYTES:
-        raise SvgError("That SVG file is too large")
+        raise SvgError(tr("That SVG file is too large"))
     if b"<!ENTITY" in data:
-        raise SvgError("SVG files with entity definitions are not opened, for safety")
+        raise SvgError(tr("SVG files with entity definitions are not opened, for safety"))
     try:
         root = ET.fromstring(data)
     except ET.ParseError as exc:
-        raise SvgError(f"Not a readable SVG file: {exc}") from exc
+        raise SvgError(tr("Not a readable SVG file: {exc}", exc=exc)) from exc
     if _tag(root) != "svg":
-        raise SvgError("Not an SVG file")
+        raise SvgError(tr("Not an SVG file"))
     vb = [float(x) for x in re.findall(_NUM, root.get("viewBox") or "")]
     w = parse_length(root.get("width"), vb[2] if len(vb) == 4 else 1000)
     h = parse_length(root.get("height"), vb[3] if len(vb) == 4 else 700)

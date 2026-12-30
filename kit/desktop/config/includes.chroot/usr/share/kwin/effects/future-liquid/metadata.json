@@ -1,0 +1,16 @@
+{
+ "KPackageStructure": "KWin/Effect",
+ "KPlugin": {
+  "Authors": [{"Name": "Toparma Ltd"}],
+  "Category": "Window Open/Close Animation",
+  "Description": "Windows, menus and pop-ups settle into place like a drop of water",
+  "EnabledByDefault": true,
+  "Icon": "preferences-system-windows-effect-scale",
+  "Id": "future-liquid",
+  "License": "MIT",
+  "Name": "Future Liquid"
+ },
+ "X-KDE-Ordering": 61,
+ "X-KWin-Exclusive-Category": "toplevel-open-close-animation",
+ "X-Plasma-API": "javascript"
+}

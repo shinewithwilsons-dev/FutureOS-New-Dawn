@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Service
+MimeType=all/all;
+Actions=futureCopy;futureMove
+X-KDE-Priority=TopLevel
+X-KDE-Protocols=file
+
+[Desktop Action futureCopy]
+Name=Copy with Future Copy…
+Icon=future-copy
+Exec=future-copy-window copy %F
+
+[Desktop Action futureMove]
+Name=Move with Future Copy…
+Icon=future-copy
+Exec=future-copy-window move %F

@@ -1,0 +1,10 @@
+# FutureOS New Dawn: Future Glass. Future Liquid does the opening and closing of windows and pop-ups.
+[Plugins]
+future-liquidEnabled=true
+scaleEnabled=false
+fadingpopupsEnabled=false
+slidingpopupsEnabled=false
+
+[Effect-blur]
+BlurStrength=9
+NoiseStrength=2

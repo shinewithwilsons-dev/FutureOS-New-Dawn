@@ -1,0 +1,24 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.6.9: fans and temperatures (Control Centre > Fans and temperature, and Ultron's System page).
+# future-fan reads /sys/class/hwmon. The service only runs once the user has chosen a speed for a fan; until then,
+# and whenever it stops, the PC's own firmware runs the fans.
+set -e
+M=/usr/libexec/future-fan-manage; Z=/usr/lib/systemd/system-sleep/future-fan
+chown root:root /usr/local/bin/future-fan $M $Z; chmod 755 /usr/local/bin/future-fan $M $Z
+systemctl enable future-fan.service
+# checks
+if ldd /usr/local/bin/future-fan | grep "not found"; then echo "1699: future-fan misses a library" >&2; exit 1; fi
+if $M daemon 2>/dev/null; then echo "1699: the password helper allows too much" >&2; exit 1; fi
+T=$(mktemp -d); H=$T/sys/class/hwmon/hwmon0; mkdir -p $H
+echo k10temp > $H/name; echo 50000 > $H/temp1_input; echo 900 > $H/fan1_input; echo 90 > $H/pwm1; echo 2 > $H/pwm1_enable
+export FUTURE_FAN_ROOT=$T
+echo "fan=k10temp.fan1 sensor=k10temp.temp1 mode=fixed percent=60" | future-fan apply
+FUTURE_FAN_TICKS=2 future-fan daemon
+test "$(cat $H/pwm1_enable)" = 1 && test "$(cat $H/pwm1)" = 153
+future-fan release
+test "$(cat $H/pwm1_enable)" = 2 && test "$(cat $H/pwm1)" = 90
+unset FUTURE_FAN_ROOT; rm -rf $T
+/opt/future-apps/venv/bin/python -c "from future_control import fans as F; assert F.read_status()['temps'] is not None"
+systemd-analyze verify /usr/lib/systemd/system/future-fan.service 2>&1 | grep -i "future-fan" || true
+echo "1699: fans and temperatures work"

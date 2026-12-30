@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Photo 0.2: layer masks, adjustment layers, smart selection and healing."""
 import os
 

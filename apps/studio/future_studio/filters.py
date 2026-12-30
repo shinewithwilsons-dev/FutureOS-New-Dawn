@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Photo adjustments and filters. Each takes and returns a QImage (premultiplied ARGB32).
 
 apply(img, fn, mask) runs fn on the picture and keeps the result only inside the selection mask.

@@ -1,13 +1,19 @@
 #!/bin/sh
-# Future OS: keep an installed PC bootable when its firmware forgets the "Future OS" boot entry
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn: keep an installed PC bootable when its firmware forgets its boot entry
 # (BIOS reset, firmware update, moved disk). Runs inside the new system right after the installer
 # sets up GRUB. It is the standard Debian "extra removable" layout: shim in EFI/BOOT plus its fallback
-# helper, which finds EFI/Future_OS/BOOTX64.CSV and puts the boot entry back, with Secure Boot too.
+# helper, which finds EFI/FutureOS_New_Dawn/BOOTX64.CSV and puts the boot entry back, with Secure Boot too.
 set -e
 [ -d /sys/firmware/efi ] || { echo "future-efi-fallback: BIOS boot, nothing to do"; exit 0; }
 E=/boot/efi/EFI
-S=$E/Future_OS
-[ -f $S/shimx64.efi ] && [ -f $S/grubx64.efi ] || { echo "future-efi-fallback: no shim/grub in $S, skipping"; exit 0; }
+# the folder the installer has just made is named after the system, so it is looked for, not written down here
+S=
+for d in $(ls -td $E/*/ 2>/dev/null); do
+  case "$(basename "$d" | tr a-z A-Z)" in BOOT|DEBIAN|MICROSOFT) continue ;; esac
+  [ -f "$d/shimx64.efi" ] && [ -f "$d/grubx64.efi" ] && grep -qi future "$d/BOOTX64.CSV" "$d/grub.cfg" /etc/os-release 2>/dev/null && { S=${d%/}; break; }
+done
+[ -n "$S" ] || { echo "future-efi-fallback: no shim/grub in $E, skipping"; exit 0; }
 B=$(ls -d $E/[Bb][Oo][Oo][Tt] 2>/dev/null | head -n 1)
 [ -n "$B" ] || B=$E/BOOT
 mkdir -p "$B" $E/debian

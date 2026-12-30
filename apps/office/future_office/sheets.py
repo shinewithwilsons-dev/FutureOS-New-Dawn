@@ -1,13 +1,11 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Sheets: the Future Office spreadsheet."""
 from __future__ import annotations
 
 import copy
 import html
 import os
-import shutil
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from . import look as _look
@@ -23,15 +21,17 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QColo
                                QStatusBar, QStyledItemDelegate, QTabBar, QTableView, QTabWidget,
                                QVBoxLayout, QWidget)
 
+from . import formats, formats_note
 from . import formula as F
 from .workbook import SheetFileError, Workbook
 from .writer import Group, big, icon, row, small, tab_page
+from .i18n import tr
 
 APP = "Future Sheets"
 ACCENT = "#2e7d32"
 ROWS, COLS = 1000, 52
-FILTERS = "Future Sheets workbook (*.mysheet);;Excel workbook (*.xlsx);;CSV (*.csv)"
-OPEN_FILTERS = "Spreadsheets (*.mysheet *.xlsx *.xlsm *.ods *.xls *.csv *.tsv);;" + FILTERS
+FILTERS = "Future Sheets workbook (*.mysheet);;Excel workbook (*.xlsx);;OpenDocument spreadsheet (*.ods);;CSV (*.csv)"
+OPEN_FILTERS = "Spreadsheets (*.mysheet *.xlsx *.xlsm *.xltx *.xltm *.ods *.ots *.xls *.xlt *.csv *.tsv);;" + FILTERS
 
 
 # ---------------------------------------------------------------------------
@@ -249,28 +249,29 @@ class Sheets(QMainWindow):
         self.tabs.setObjectName("ribbon")
         self.tabs.setDocumentMode(True)
         self.tabs.setFixedHeight(122)
-        fb = QPushButton("FILE")
+        fb = QPushButton(tr("FILE"))
         fb.setObjectName("filebtn")
         m = QMenu(self)
-        for text, key, slot in (("New", QKeySequence.New, self.new), ("Open…", QKeySequence.Open, self.open),
-                                ("Save", QKeySequence.Save, self.save), ("Save As…", QKeySequence("Ctrl+Shift+S"), self.save_as),
+        for text, key, slot in (("New", QKeySequence.New, self.new),
+                                ("New from Template…", QKeySequence("Ctrl+Shift+N"), self.new_from_template), ("Open…", QKeySequence.Open, self.open),
+                                ("Save", QKeySequence.Save, self.save), ("Save As…", QKeySequence("Ctrl+Shift+S"), self.save_as), ("Save as Template…", None, self.save_template),
                                 (None, None, None), ("Export as PDF…", None, self.export_pdf),
                                 ("Print…", QKeySequence.Print, self.print_sheet), (None, None, None),
                                 ("Close", QKeySequence.Close, self.close)):
             if text is None:
                 m.addSeparator()
                 continue
-            a = m.addAction(text, slot)
+            a = m.addAction(tr(text), slot)
             if key is not None:
                 a.setShortcut(key)
                 self.addAction(a)
         fb.setMenu(m)
         self.tabs.setCornerWidget(fb, Qt.TopLeftCorner)
-        self.tabs.addTab(self._home(), "HOME")
-        self.tabs.addTab(self._insert(), "INSERT")
-        self.tabs.addTab(self._formulas(), "FORMULAS")
-        self.tabs.addTab(self._data(), "DATA")
-        self.tabs.addTab(self._view(), "VIEW")
+        self.tabs.addTab(self._home(), tr("HOME"))
+        self.tabs.addTab(self._insert(), tr("INSERT"))
+        self.tabs.addTab(self._formulas(), tr("FORMULAS"))
+        self.tabs.addTab(self._data(), tr("DATA"))
+        self.tabs.addTab(self._view(), tr("VIEW"))
         return self.tabs
 
     def _home(self) -> QWidget:
@@ -300,7 +301,7 @@ class Sheets(QMainWindow):
         self.fmt_box = QComboBox()
         for label, key in (("General", "general"), ("Number", "number"), ("Currency £", "currency"),
                            ("Percentage", "percent"), ("Date", "date")):
-            self.fmt_box.addItem(label, key)
+            self.fmt_box.addItem(tr(label), key)
         self.fmt_box.activated.connect(lambda i: self.style_sel(fmt=self.fmt_box.itemData(i)))
         num.grid.addWidget(self.fmt_box, 0, 0, 1, 3)
         num.grid.addWidget(small("£", lambda: self.style_sel(fmt="currency"), "Currency"), 1, 0)
@@ -347,12 +348,12 @@ class Sheets(QMainWindow):
 
     def _view(self) -> QWidget:
         show = Group("Show")
-        grid = QCheckBox("Gridlines")
+        grid = QCheckBox(tr("Gridlines"))
         grid.setChecked(True)
         grid.toggled.connect(self.table.setShowGrid)
         show.grid.addWidget(grid, 0, 0)
         frz = Group("Window")
-        self.freeze_box = QCheckBox("Freeze top row")
+        self.freeze_box = QCheckBox(tr("Freeze top row"))
         self.freeze_box.toggled.connect(self.freeze)
         frz.grid.addWidget(self.freeze_box, 0, 0)
         zoom = Group("Zoom")
@@ -368,12 +369,12 @@ class Sheets(QMainWindow):
         h.setContentsMargins(4, 3, 4, 3)
         self.name_box = QLineEdit()
         self.name_box.setFixedWidth(80)
-        self.name_box.setToolTip("Name box: type a cell like C12 and press Enter")
+        self.name_box.setToolTip(tr("Name box: type a cell like C12 and press Enter"))
         self.name_box.returnPressed.connect(self.goto)
-        fx = QLabel(" fx ")
+        fx = QLabel(tr(" fx "))
         fx.setStyleSheet("font-style:italic; color:#555;")
         self.fx = QLineEdit()
-        self.fx.setPlaceholderText("Type a value or a formula such as =SUM(A1:A10)")
+        self.fx.setPlaceholderText(tr("Type a value or a formula such as =SUM(A1:A10)"))
         self.fx.returnPressed.connect(self.commit_fx)
         h.addWidget(self.name_box)
         h.addWidget(fx)
@@ -476,12 +477,11 @@ class Sheets(QMainWindow):
         nums = [v for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)]
         filled = [v for v in vals if v not in (None, "")]
         if len(vals) > 1 and nums:
-            self.stats_lab.setText(f"AVERAGE: {F.fmt_general(round(sum(nums) / len(nums), 6))}    "
-                                   f"COUNT: {len(filled)}    SUM: {F.fmt_general(round(sum(nums), 6))}")
+            self.stats_lab.setText(tr("AVERAGE: {x}    COUNT: {filled}    SUM: {x2}", x=F.fmt_general(round(sum(nums) / len(nums), 6)), filled=len(filled), x2=F.fmt_general(round(sum(nums), 6))))
         elif len(vals) > 1:
-            self.stats_lab.setText(f"COUNT: {len(filled)}")
+            self.stats_lab.setText(tr("COUNT: {filled}", filled=len(filled)))
         else:
-            self.stats_lab.setText("READY")
+            self.stats_lab.setText(tr("READY"))
 
     def selection_rect(self) -> tuple[int, int, int, int]:
         idxs = self.table.selectedIndexes() or [self.table.currentIndex()]
@@ -639,7 +639,7 @@ class Sheets(QMainWindow):
 
     def insert_function(self) -> None:
         d = QDialog(self)
-        d.setWindowTitle("Insert Function")
+        d.setWindowTitle(tr("Insert Function"))
         v = QVBoxLayout(d)
         lst = QListWidget()
         for name in sorted(F.FUNCTION_HELP):
@@ -681,7 +681,7 @@ class Sheets(QMainWindow):
         self._push("Sort", before)
 
     def find(self) -> None:
-        text, ok = QInputDialog.getText(self, "Find", "Find what:")
+        text, ok = QInputDialog.getText(self, tr("Find"), tr("Find what:"))
         if not ok or not text:
             return
         sh = self.wb.sheets[self.si]
@@ -692,10 +692,10 @@ class Sheets(QMainWindow):
             if text.lower() in self.wb.display(self.si, r, c).lower() or text.lower() in sh.cells[(r, c)].raw.lower():
                 self.table.setCurrentIndex(self.model.index(r, c))
                 return
-        self.statusBar().showMessage(f"'{text}' was not found", 4000)
+        self.statusBar().showMessage(tr("'{x}' was not found", x=text), 4000)
 
     def import_csv(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Import CSV", str(Path.home() / "Documents"), "CSV (*.csv *.tsv *.txt)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Import CSV"), str(Path.home() / "Documents"), "CSV (*.csv *.tsv *.txt)")
         if not path:
             return
         other = Workbook.load_csv(Path(path))
@@ -710,7 +710,7 @@ class Sheets(QMainWindow):
     def freeze(self, on: bool) -> None:
         self.wb.sheets[self.si].freeze_rows = 1 if on else 0
         # QTableView has no frozen panes: keep the header row visible by scrolling to it.
-        self.statusBar().showMessage("Top row frozen: it will stay on screen when saved to Excel" if on else "", 4000)
+        self.statusBar().showMessage(tr("Top row frozen: it will stay on screen when saved to Excel") if on else "", 4000)
 
     def zoom(self, d: int) -> None:
         f = self.table.font()
@@ -736,7 +736,7 @@ class Sheets(QMainWindow):
     def rename_sheet(self, i: int) -> None:
         if i < 0:
             return
-        name, ok = QInputDialog.getText(self, "Rename Sheet", "Sheet name:", text=self.wb.sheets[i].name)
+        name, ok = QInputDialog.getText(self, tr("Rename Sheet"), tr("Sheet name:"), text=self.wb.sheets[i].name)
         name = name.strip()
         if ok and name and "!" not in name and all(s.name != name for s in self.wb.sheets):
             old = self.wb.sheets[i].name
@@ -751,8 +751,8 @@ class Sheets(QMainWindow):
     def chart(self, kind: str) -> None:
         r1, c1, r2, c2 = self.selection_rect()
         if r1 == r2 and c1 == c2:
-            QMessageBox.information(self, APP, "Select the data first: labels in the first column, numbers next to them, "
-                                               "and optionally a header row.")
+            QMessageBox.information(self, APP, tr("Select the data first: labels in the first column, numbers next to them, "
+                                               "and optionally a header row."))
             return
         val = lambda r, c: self.wb.value(self.si, r, c)
         has_header = any(isinstance(val(r1, c), str) for c in range(c1 + 1, c2 + 1))
@@ -769,7 +769,7 @@ class Sheets(QMainWindow):
             series.append((name, nums))
         ch = QChart()
         ch.setAnimationOptions(QChart.NoAnimation)
-        ch.setTitle(self.wb.display(self.si, r1, c1) if has_header and self.wb.display(self.si, r1, c1) else "Chart")
+        ch.setTitle(self.wb.display(self.si, r1, c1) if has_header and self.wb.display(self.si, r1, c1) else tr("Chart"))
         palette = ["#2e7d32", "#c0603a", "#2f5496", "#f9a825", "#7b1fa2", "#00838f"]
         if kind == "pie":
             ps = QPieSeries()
@@ -825,12 +825,12 @@ class Sheets(QMainWindow):
         ch.legend().setVisible(len(series) > 1 or kind == "pie")
         ch.legend().setAlignment(Qt.AlignBottom)
         d = QDialog(self)
-        d.setWindowTitle(f"{kind.capitalize()} chart")
+        d.setWindowTitle(tr("{kind_capitalize} chart", kind_capitalize=kind.capitalize()))
         v = QVBoxLayout(d)
         view = QChartView(ch)
         view.setRenderHint(QPainter.Antialiasing)
         v.addWidget(view)
-        save = QPushButton("Save as picture…")
+        save = QPushButton(tr("Save as picture…"))
         save.clicked.connect(lambda: self._save_chart(view))
         v.addWidget(save)
         d.resize(640, 440)
@@ -838,7 +838,7 @@ class Sheets(QMainWindow):
         d.show()
 
     def _save_chart(self, view) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "Save chart", str(Path.home() / "Pictures" / "chart.png"), "PNG (*.png)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save chart"), str(Path.home() / "Pictures" / "chart.png"), "PNG (*.png)")
         if path:
             view.grab().save(path)
 
@@ -848,8 +848,29 @@ class Sheets(QMainWindow):
         w.show()
         _windows.append(w)
 
+    def new_from_template(self) -> None:
+        from . import gallery
+        got = gallery.use(self, "sheets")
+        if got:
+            t, p, folder = got
+            w = self if self.path is None and self.undo.isClean() and not any(s.cells for s in self.wb.sheets) else Sheets()
+            w.open_path(p)
+            folder.cleanup()
+            w.path, w.untitled = None, t.name
+            w.refresh()
+            w._title()
+            if w is not self:
+                w.show()
+                _windows.append(w)
+
+    def save_template(self) -> None:
+        from . import gallery
+        p = gallery.save_as_template(self, "sheets", self.path.stem if self.path else self.untitled, lambda p: self.wb.save(p))
+        if p:
+            self.statusBar().showMessage(tr("Saved the template {stem}", stem=p.stem), 4000)
+
     def open(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Open", str(Path.home() / "Documents"), OPEN_FILTERS)
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open"), str(Path.home() / "Documents"), OPEN_FILTERS)
         if not path:
             return
         if self.path is None and self.undo.isClean() and not any(s.cells for s in self.wb.sheets):
@@ -862,24 +883,16 @@ class Sheets(QMainWindow):
 
     def open_path(self, p: Path) -> None:
         try:
-            if p.suffix.lower() in (".ods", ".xls"):
-                with tempfile.TemporaryDirectory() as td:
-                    soffice = shutil.which("soffice") or shutil.which("libreoffice")
-                    if not soffice:
-                        raise SheetFileError("Opening .ods/.xls files needs LibreOffice.")
-                    subprocess.run([soffice, "--headless", "--convert-to", "xlsx", "--outdir", td, str(p)],
-                                   check=True, capture_output=True, timeout=120)
-                    self.wb = Workbook.load(Path(td) / (p.stem + ".xlsx"))
-            else:
-                self.wb = Workbook.load(p)
-        except (SheetFileError, OSError, F.FormulaError, subprocess.SubprocessError) as exc:
-            QMessageBox.warning(self, APP, f"Could not open {p.name}:\n{exc}")
+            self.wb = formats.read_sheet(p) if p.suffix.lower() in (".ods", ".ots", ".fods", ".xls", ".xlt") else Workbook.load(p)
+        except (SheetFileError, formats.FormatError, OSError, F.FormulaError) as exc:
+            QMessageBox.warning(self, APP, tr("Could not open {name}:\n{exc}", name=p.name, exc=exc))
             return
         self.si = 0
         self.path = p if p.suffix.lower() == ".mysheet" else None
         if self.path is None:
             self.untitled = p.stem
         self.undo.clear()
+        formats_note.show(self, APP, p.name, getattr(self.wb, "lost", []))
 
     def save(self) -> bool:
         if self.path is None:
@@ -888,27 +901,29 @@ class Sheets(QMainWindow):
 
     def save_as(self) -> bool:
         start = str(self.path or Path.home() / "Documents" / (self.untitled + ".mysheet"))
-        path, flt = QFileDialog.getSaveFileName(self, "Save As", start, FILTERS)
+        path, flt = QFileDialog.getSaveFileName(self, tr("Save As"), start, FILTERS)
         if not path:
             return False
         p = Path(path)
         if not p.suffix:
-            p = p.with_suffix(".xlsx" if flt.startswith("Excel") else ".csv" if flt.startswith("CSV") else ".mysheet")
+            p = p.with_suffix(".xlsx" if flt.startswith("Excel") else ".ods" if flt.startswith("Open") else ".csv" if flt.startswith("CSV") else ".mysheet")
         return self.write(p)
 
     def write(self, p: Path) -> bool:
         try:
             if p.suffix.lower() == ".csv":
                 self.wb.save_csv(p, self.si)
+            elif p.suffix.lower() == ".ods":
+                formats.write_ods(self.wb, p)
             else:
                 self.wb.save(p)
         except (OSError, SheetFileError) as exc:
-            QMessageBox.warning(self, APP, f"Could not save {p.name}:\n{exc}")
+            QMessageBox.warning(self, APP, tr("Could not save {name}:\n{exc}", name=p.name, exc=exc))
             return False
         if p.suffix.lower() == ".mysheet":
             self.path = p
             self.undo.setClean()
-        self.statusBar().showMessage(f"Saved {p}", 4000)
+        self.statusBar().showMessage(tr("Saved {x}", x=p), 4000)
         self._title()
         return True
 
@@ -941,7 +956,7 @@ class Sheets(QMainWindow):
 
     def export_pdf(self) -> None:
         start = str(Path.home() / "Documents" / ((self.path.stem if self.path else self.untitled) + ".pdf"))
-        path, _ = QFileDialog.getSaveFileName(self, "Export as PDF", start, "PDF (*.pdf)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Export as PDF"), start, "PDF (*.pdf)")
         if path:
             printer = QPrinter(QPrinter.HighResolution)
             printer.setOutputFormat(QPrinter.PdfFormat)
@@ -957,7 +972,7 @@ class Sheets(QMainWindow):
 
     def closeEvent(self, e) -> None:
         if not self.undo.isClean():
-            r = QMessageBox.question(self, APP, f"Save changes to {self.path.name if self.path else self.untitled}?",
+            r = QMessageBox.question(self, APP, tr("Save changes to {x}?", x=self.path.name if self.path else self.untitled),
                                      QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
             if r == QMessageBox.Cancel or (r == QMessageBox.Save and not self.save()):
                 e.ignore()

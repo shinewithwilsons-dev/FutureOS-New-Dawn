@@ -1,0 +1,5 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# The only fan changes the password box (polkit org.futureos.fan.manage) can lead to.
+case "$#:$1" in 1:apply|1:auto|1:find) exec /usr/local/bin/future-fan "$1" ;; esac
+echo "not allowed" >&2; exit 2

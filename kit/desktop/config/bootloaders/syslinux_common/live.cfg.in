@@ -1,12 +1,163 @@
 label live-@FLAVOUR@
-	menu label ^Future OS 0.6.2 Live (@FLAVOUR@)
+	menu label ^FutureOS New Dawn 0.7.1 Live (@FLAVOUR@)
 	menu default
 	linux @LINUX@
 	initrd @INITRD@
 	append @APPEND_LIVE@
 
 label live-@FLAVOUR@-failsafe
-	menu label Future OS 0.6.2 Live (@FLAVOUR@ fail-safe mode)
+	menu label FutureOS New Dawn 0.7.1 Live (@FLAVOUR@ fail-safe mode)
 	linux @LINUX@
 	initrd @INITRD@
 	append @APPEND_LIVE_FAILSAFE@
+
+menu begin languages
+	menu label ^Language / Idioma / Langue / Sprache
+	menu title Choose a language
+	include stdmenu.cfg
+	label back-from-languages
+		menu label ^Back..
+		menu exit
+	# --- languages (written by tools/languages.py)
+	label live-@FLAVOUR@-en_us
+		menu label English (US)
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=en_US.UTF-8 keyboard-layouts=us timezone=America/New_York
+	label live-@FLAVOUR@-ar_eg
+		menu label Arabic
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=ar_EG.UTF-8 keyboard-layouts=us,ara keyboard-options=grp:alt_shift_toggle timezone=Africa/Cairo
+	label live-@FLAVOUR@-cs_cz
+		menu label Czech
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=cs_CZ.UTF-8 keyboard-layouts=cz timezone=Europe/Prague
+	label live-@FLAVOUR@-da_dk
+		menu label Danish
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=da_DK.UTF-8 keyboard-layouts=dk timezone=Europe/Copenhagen
+	label live-@FLAVOUR@-de_de
+		menu label German
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=de_DE.UTF-8 keyboard-layouts=de timezone=Europe/Berlin
+	label live-@FLAVOUR@-el_gr
+		menu label Greek
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=el_GR.UTF-8 keyboard-layouts=us,gr keyboard-options=grp:alt_shift_toggle timezone=Europe/Athens
+	label live-@FLAVOUR@-es_es
+		menu label Spanish (Spain)
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=es_ES.UTF-8 keyboard-layouts=es timezone=Europe/Madrid
+	label live-@FLAVOUR@-es_mx
+		menu label Spanish (Latin America)
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=es_MX.UTF-8 keyboard-layouts=latam timezone=America/Mexico_City
+	label live-@FLAVOUR@-fi_fi
+		menu label Finnish
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=fi_FI.UTF-8 keyboard-layouts=fi timezone=Europe/Helsinki
+	label live-@FLAVOUR@-fr_fr
+		menu label French
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=fr_FR.UTF-8 keyboard-layouts=fr timezone=Europe/Paris
+	label live-@FLAVOUR@-he_il
+		menu label Hebrew
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=he_IL.UTF-8 keyboard-layouts=us,il keyboard-options=grp:alt_shift_toggle timezone=Asia/Jerusalem
+	label live-@FLAVOUR@-hi_in
+		menu label Hindi
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=hi_IN.UTF-8 keyboard-layouts=us,in keyboard-options=grp:alt_shift_toggle timezone=Asia/Kolkata
+	label live-@FLAVOUR@-hu_hu
+		menu label Hungarian
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=hu_HU.UTF-8 keyboard-layouts=hu timezone=Europe/Budapest
+	label live-@FLAVOUR@-it_it
+		menu label Italian
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=it_IT.UTF-8 keyboard-layouts=it timezone=Europe/Rome
+	label live-@FLAVOUR@-ja_jp
+		menu label Japanese
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=ja_JP.UTF-8 keyboard-layouts=jp timezone=Asia/Tokyo
+	label live-@FLAVOUR@-ko_kr
+		menu label Korean
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=ko_KR.UTF-8 keyboard-layouts=kr timezone=Asia/Seoul
+	label live-@FLAVOUR@-nb_no
+		menu label Norwegian
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=nb_NO.UTF-8 keyboard-layouts=no timezone=Europe/Oslo
+	label live-@FLAVOUR@-nl_nl
+		menu label Dutch
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=nl_NL.UTF-8 keyboard-layouts=us keyboard-variants=intl timezone=Europe/Amsterdam
+	label live-@FLAVOUR@-pl_pl
+		menu label Polish
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=pl_PL.UTF-8 keyboard-layouts=pl timezone=Europe/Warsaw
+	label live-@FLAVOUR@-pt_br
+		menu label Portuguese (Brazil)
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo
+	label live-@FLAVOUR@-pt_pt
+		menu label Portuguese (Portugal)
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=pt_PT.UTF-8 keyboard-layouts=pt timezone=Europe/Lisbon
+	label live-@FLAVOUR@-ro_ro
+		menu label Romanian
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=ro_RO.UTF-8 keyboard-layouts=ro timezone=Europe/Bucharest
+	label live-@FLAVOUR@-ru_ru
+		menu label Russian
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=ru_RU.UTF-8 keyboard-layouts=us,ru keyboard-options=grp:alt_shift_toggle timezone=Europe/Moscow
+	label live-@FLAVOUR@-sv_se
+		menu label Swedish
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=sv_SE.UTF-8 keyboard-layouts=se timezone=Europe/Stockholm
+	label live-@FLAVOUR@-tr_tr
+		menu label Turkish
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul
+	label live-@FLAVOUR@-uk_ua
+		menu label Ukrainian
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=uk_UA.UTF-8 keyboard-layouts=us,ua keyboard-options=grp:alt_shift_toggle timezone=Europe/Kyiv
+	label live-@FLAVOUR@-zh_cn
+		menu label Chinese (Simplified)
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=zh_CN.UTF-8 keyboard-layouts=cn timezone=Asia/Shanghai
+	label live-@FLAVOUR@-zh_tw
+		menu label Chinese (Traditional)
+		linux @LINUX@
+		initrd @INITRD@
+		append @APPEND_LIVE@ locales=zh_TW.UTF-8 keyboard-layouts=tw timezone=Asia/Taipei
+	# --- end of languages
+menu end

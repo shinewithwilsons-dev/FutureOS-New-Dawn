@@ -1,5 +1,6 @@
 #!/bin/sh
-# Future OS default user picture (instead of the Debian logo): new users get it from /etc/skel/.face(.icon),
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn default user picture (instead of the Debian logo): new users get it from /etc/skel/.face(.icon),
 # the login and logout screens fall back to SDDM's default face, and it is offered in the picture chooser.
 set -e
 PIC=/usr/share/plasma/avatars/future-sunrise.png
@@ -14,4 +15,4 @@ chmod 644 /etc/skel/.face /etc/skel/.face.icon
 for h in /home/*; do
     [ -d "$h" ] && [ ! -e "$h/.face.icon" ] && cp "$PIC" "$h/.face.icon" || true
 done
-echo "Future OS default user picture set"
+echo "FutureOS New Dawn default user picture set"

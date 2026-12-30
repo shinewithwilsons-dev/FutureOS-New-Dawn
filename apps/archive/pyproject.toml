@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "future-archive"
-version = "0.1.0"
-description = "Future OS zip and unzip app"
+version = "0.2.1"
+description = "FutureOS New Dawn zip and unzip app"
 requires-python = ">=3.11"
 license = {text = "GPL-3.0-or-later"}
 dependencies = ["py7zr>=0.20", "pyzipper>=0.3.6"]

@@ -1,12 +1,10 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Slides: the Future Office presentation app (.myslides, PowerPoint .pptx)."""
 from __future__ import annotations
 
 import copy
 import json
-import shutil
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from . import look as _look
@@ -22,13 +20,17 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QColorDialog, QC
                                QSplitter, QStatusBar, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 from . import deck as D
+from . import formats, formats_note
 from .writer import Group, big, icon, row, small, tab_page
+from .i18n import tr as tr_
+from .i18n import tr as tr_
+from .i18n import tr as tr_
 
 APP = "Future Slides"
 ACCENT = "#f26b3a"
 FILTERS = ("Future Slides presentation (*.myslides);;PowerPoint presentation (*.pptx);;"
            "OpenDocument presentation (*.odp)")
-OPEN_FILTERS = "All presentations (*.myslides *.pptx *.odp *.ppt);;" + FILTERS
+OPEN_FILTERS = "All presentations (*.myslides *.pptx *.pptm *.ppsx *.potx *.odp *.otp *.ppt *.pps *.pot);;" + FILTERS
 HANDLE = 10
 
 
@@ -45,6 +47,33 @@ class SlideText(QGraphicsTextItem):
         super().focusOutEvent(e)
         if e.reason() != Qt.PopupFocusReason:
             self.owner.stop_edit()
+
+
+def glass(p: QPainter, w: float, h: float, t: dict) -> None:
+    """The Future Glass background: a slope of colour with clear bubbles, kept to the edges so words stay readable."""
+    from PySide6.QtGui import QLinearGradient, QRadialGradient
+    g = QLinearGradient(0, 0, w, h)
+    g.setColorAt(0, QColor(t["bg"]))
+    g.setColorAt(1, QColor(t["bg2"]))
+    p.fillRect(QRectF(0, 0, w, h), g)
+    p.save()
+    p.setRenderHint(QPainter.Antialiasing)
+    dark = QColor(t["bg"]).lightnessF() < .5
+    for x, y, r in ((.965, .06, .13), (.875, .0, .05), (.02, .985, .09)):
+        c, r = QPointF(x * w, y * h), r * max(w, h)
+        q = QRadialGradient(c.x() - r * .3, c.y() - r * .4, r * 1.35)
+        shine, body = QColor("white"), QColor(t["accent"])
+        shine.setAlphaF(.35 if dark else .9)
+        body.setAlphaF(.30 if dark else .22)
+        q.setColorAt(0, shine)
+        q.setColorAt(.75, body)
+        q.setColorAt(1, body)
+        p.setBrush(q)
+        rim = QColor("white")
+        rim.setAlphaF(.35 if dark else .95)
+        p.setPen(QPen(rim, max(1.0, w / 640)))
+        p.drawEllipse(c, r, r)
+    p.restore()
 
 
 class Background(QGraphicsItem):
@@ -67,6 +96,8 @@ class Background(QGraphicsItem):
             p.fillRect(QRectF(64, h - 40, w - 128, 3), acc)
         elif t["deco"] == "side":
             p.fillRect(QRectF(0, 0, 16, h), acc)
+        elif t["deco"] == "glass" and not self.slide.get("bg"):
+            glass(p, w, h, t)
 
 
 class ElementItem(QGraphicsObject):
@@ -370,8 +401,9 @@ def _thumb_icon(deck: D.Deck, i: int) -> QIcon:
 
 def render_to_printer(deck: D.Deck, printer: QPrinter) -> None:
     w, h = deck.size
-    printer.setPageSize(QPageSize(QSizeF(w / 96, h / 96), QPageSize.Inch, "Slide"))
-    printer.setPageOrientation(QPageLayout.Landscape if w >= h else QPageLayout.Portrait)
+    # the size already says which way round the page is: "Landscape" on top of it would turn it upright again
+    printer.setPageSize(QPageSize(QSizeF(w / 96, h / 96), QPageSize.Inch, "Slide", QPageSize.ExactMatch))
+    printer.setPageOrientation(QPageLayout.Portrait)
     printer.setFullPage(True)
     p = QPainter(printer)
     p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
@@ -452,7 +484,7 @@ class SlideShow(QWidget):
     def __init__(self, deck: D.Deck, start: int, on_close=None) -> None:
         super().__init__()
         self.deck, self.i, self.on_close = deck, start, on_close
-        self.setWindowTitle(f"{APP} - Slide Show")
+        self.setWindowTitle(tr_("{app} - Slide Show", app=APP))
         self.setStyleSheet("background: black;")
         self.setCursor(Qt.BlankCursor)
         self.setMouseTracking(True)
@@ -588,6 +620,7 @@ class SlideShow(QWidget):
 # Main window
 # ---------------------------------------------------------------------------
 class Slides(QMainWindow):
+    TEMPLATES = "slides"
     count = 0
     APP_NAME, LETTER, ACCENT_C, UNTITLED, ITEM = APP, "P", ACCENT, "Presentation", "slide"
     DECK, EXT, FILTERS, OPEN_FILTERS = D.Deck, ".myslides", FILTERS, OPEN_FILTERS
@@ -623,7 +656,7 @@ class Slides(QMainWindow):
         self.thumbs.setContextMenuPolicy(Qt.CustomContextMenu)
         self.thumbs.customContextMenuRequested.connect(self._thumb_menu)
         self.notes = QPlainTextEdit()
-        self.notes.setPlaceholderText("Click to add notes")
+        self.notes.setPlaceholderText(tr_("Click to add notes"))
         self.notes.textChanged.connect(self._notes_changed)
 
         right = QSplitter(Qt.Vertical)
@@ -690,12 +723,13 @@ class Slides(QMainWindow):
         self.tabs.setObjectName("ribbon")
         self.tabs.setDocumentMode(True)
         self.tabs.setFixedHeight(124)
-        fb = QPushButton("FILE")
+        fb = QPushButton(tr_("FILE"))
         fb.setObjectName("filebtn")
         m = QMenu(self)
-        for text, key, slot in (("New", QKeySequence.New, self.new), ("Open…", QKeySequence.Open, self.open),
+        for text, key, slot in (("New", QKeySequence.New, self.new),
+                                ("New from Template…", QKeySequence("Ctrl+Shift+N"), self.new_from_template), ("Open…", QKeySequence.Open, self.open),
                                 ("Save", QKeySequence.Save, self.save),
-                                ("Save As…", QKeySequence("Ctrl+Shift+S"), self.save_as), (None, None, None),
+                                ("Save As…", QKeySequence("Ctrl+Shift+S"), self.save_as), ("Save as Template…", None, self.save_template), (None, None, None),
                                 ("Export as PDF…", None, self.export_pdf),
                                 ("Export slides as pictures…", None, self.export_pictures),
                                 ("Print…", QKeySequence.Print, self.print_deck), (None, None, None),
@@ -703,14 +737,14 @@ class Slides(QMainWindow):
             if text is None:
                 m.addSeparator()
                 continue
-            a = m.addAction(text, slot)
+            a = m.addAction(tr_(text), slot)
             if key:
                 a.setShortcut(key)
                 self.addAction(a)
         fb.setMenu(m)
         self.tabs.setCornerWidget(fb, Qt.TopLeftCorner)
         for page, name in self._tab_list():
-            self.tabs.addTab(page, name)
+            self.tabs.addTab(page, tr_(name))
         self.tabs.setCurrentIndex(0)
         return self.tabs
 
@@ -721,7 +755,7 @@ class Slides(QMainWindow):
     def _layout_menu(self, slot) -> QMenu:
         m = QMenu(self)
         for name in D.LAYOUTS:
-            m.addAction(name, lambda n=name: slot(n))
+            m.addAction(tr_(name), lambda n=name: slot(n))
         return m
 
     def _shape_buttons(self, g: Group, row_: int = 0) -> None:
@@ -789,10 +823,10 @@ class Slides(QMainWindow):
         arr.grid.addWidget(small("Send to Back", lambda: self.arrange(-1), "Send to back"), 1, 0)
         rot = small("Rotate ▾", None, "Rotate")
         rm = QMenu(self)
-        rm.addAction("Rotate right 90°", lambda: self.rotate(90))
-        rm.addAction("Rotate left 90°", lambda: self.rotate(-90))
-        rm.addAction("Rotate 15°", lambda: self.rotate(15))
-        rm.addAction("Reset rotation", lambda: self.rotate(None))
+        rm.addAction(tr_("Rotate right 90°"), lambda: self.rotate(90))
+        rm.addAction(tr_("Rotate left 90°"), lambda: self.rotate(-90))
+        rm.addAction(tr_("Rotate 15°"), lambda: self.rotate(15))
+        rm.addAction(tr_("Reset rotation"), lambda: self.rotate(None))
         rot.setMenu(rm)
         rot.setPopupMode(QToolButton.InstantPopup)
         arr.grid.addWidget(rot, 2, 0)
@@ -808,7 +842,7 @@ class Slides(QMainWindow):
             if label is None:
                 m.addSeparator()
             else:
-                m.addAction(label, lambda h=how: self.align_items(h))
+                m.addAction(tr_(label), lambda h=how: self.align_items(h))
         b.setMenu(m)
         b.setPopupMode(QToolButton.InstantPopup)
         return b
@@ -857,8 +891,8 @@ class Slides(QMainWindow):
         th = Group("Themes")
         for i, (name, t) in enumerate(D.THEMES.items()):
             b = QToolButton()
-            b.setText(name)
-            b.setToolTip(f"{name} theme")
+            b.setText(tr_(name))
+            b.setToolTip(tr_("{name} theme", name=name))
             b.setFixedSize(84, 58)
             b.setStyleSheet(f"QToolButton {{ background:{t['bg']}; color:{t['title']}; border:1px solid #c8c8c8;"
                             f" border-bottom:6px solid {t['accent']}; font-weight:bold; }}"
@@ -869,15 +903,15 @@ class Slides(QMainWindow):
         sz = big("Slide\nSize", icon("transform-scale", "zoom-fit-best"), None)
         m = QMenu(self)
         for name, size in D.SIZES.items():
-            m.addAction(name, lambda s=size: self.set_size(s))
+            m.addAction(tr_(name), lambda s=size: self.set_size(s))
         sz.setMenu(m)
         sz.setPopupMode(QToolButton.InstantPopup)
         cust.grid.addWidget(sz, 0, 0)
         bg = big("Format\nBackground", icon("fill-color", "format-fill-color"), None)
         bm = QMenu(self)
-        bm.addAction("Colour for this slide…", lambda: self.background(False))
-        bm.addAction("Colour for all slides…", lambda: self.background(True))
-        bm.addAction("Reset to theme", lambda: self.background(None))
+        bm.addAction(tr_("Colour for this slide…"), lambda: self.background(False))
+        bm.addAction(tr_("Colour for all slides…"), lambda: self.background(True))
+        bm.addAction(tr_("Reset to theme"), lambda: self.background(None))
         bg.setMenu(bm)
         bg.setPopupMode(QToolButton.InstantPopup)
         cust.grid.addWidget(bg, 0, 1)
@@ -904,9 +938,9 @@ class Slides(QMainWindow):
         g.grid.addWidget(big("From Current\nSlide", icon("media-seek-forward"), self.show_from_current,
                              "Start from this slide (Shift+F5)"), 0, 1)
         h = Group("During the show")
-        h.grid.addWidget(QLabel("→ / Space / click: next     ← / right-click: back\n"
+        h.grid.addWidget(QLabel(tr_("→ / Space / click: next     ← / right-click: back\n"
                                 "B: black screen     W: white screen\n"
-                                "Type a number then Enter: go to that slide     Esc: end"), 0, 0)
+                                "Type a number then Enter: go to that slide     Esc: end")), 0, 0)
         return tab_page(g, h)
 
     def _view_tab(self) -> QWidget:
@@ -938,8 +972,9 @@ class Slides(QMainWindow):
         self.setStatusBar(sb)
 
     def _update_status(self) -> None:
-        self.slide_lab.setText(f"{self.ITEM.upper()} {self.cur + 1} OF {len(self.deck.slides)}")
-        self.theme_lab.setText(f"Theme: {self.deck.theme}")
+        self.slide_lab.setText((tr_("SLIDE {n} OF {all}", n=self.cur + 1, all=len(self.deck.slides)) if self.ITEM == "slide"
+                                else tr_("PAGE {n} OF {all}", n=self.cur + 1, all=len(self.deck.slides))))
+        self.theme_lab.setText(tr_("Theme: {deck_theme}", deck_theme=tr_(self.deck.theme)))
         self.zoom_lab.setText(f"{round(self.view.transform().m11() * 100)} %")
 
     def _shortcuts(self) -> None:
@@ -1108,15 +1143,15 @@ class Slides(QMainWindow):
 
     def _thumb_menu(self, pos) -> None:
         m = QMenu(self)
-        m.addAction("New Slide", lambda: self.new_slide("Title and Content"))
-        m.addAction("Duplicate Slide", self.duplicate_slide)
-        m.addAction("Delete Slide", self.delete_slide)
-        lm = m.addMenu("Layout")
+        m.addAction(tr_("New Slide"), lambda: self.new_slide("Title and Content"))
+        m.addAction(tr_("Duplicate Slide"), self.duplicate_slide)
+        m.addAction(tr_("Delete Slide"), self.delete_slide)
+        lm = m.addMenu(tr_("Layout"))
         for name in D.LAYOUTS:
-            lm.addAction(name, lambda n=name: self.set_layout(n))
+            lm.addAction(tr_(name), lambda n=name: self.set_layout(n))
         m.addSeparator()
-        m.addAction("Move Up", lambda: self.cur > 0 and self.move_slide(self.cur, self.cur - 1))
-        m.addAction("Move Down", lambda: self.cur < len(self.deck.slides) - 1 and self.move_slide(self.cur, self.cur + 1))
+        m.addAction(tr_("Move Up"), lambda: self.cur > 0 and self.move_slide(self.cur, self.cur - 1))
+        m.addAction(tr_("Move Down"), lambda: self.cur < len(self.deck.slides) - 1 and self.move_slide(self.cur, self.cur + 1))
         m.exec(self.thumbs.mapToGlobal(pos))
 
     def _notes_changed(self) -> None:
@@ -1160,14 +1195,14 @@ class Slides(QMainWindow):
 
     def insert_picture(self, path: str | None = None) -> None:
         if not path:
-            path, _ = QFileDialog.getOpenFileName(self, "Insert Picture", str(Path.home() / "Pictures"),
+            path, _ = QFileDialog.getOpenFileName(self, tr_("Insert Picture"), str(Path.home() / "Pictures"),
                                                   "Pictures (*.png *.jpg *.jpeg *.gif *.bmp *.webp *.svg)")
         if not path:
             return
         data = Path(path).read_bytes()
         img = QImage.fromData(data)
         if img.isNull():
-            QMessageBox.warning(self, self.APP_NAME, f"That file is not a picture {self.APP_NAME} can read.")
+            QMessageBox.warning(self, self.APP_NAME, tr_("That file is not a picture {app_name} can read.", app_name=self.APP_NAME))
             return
         name = self.deck.add_media(data, Path(path).suffix or ".png")
         w, h = self.deck.size
@@ -1404,9 +1439,9 @@ class Slides(QMainWindow):
                           ("Red", "#c00000"), ("Gold", "#f4b400")):
             pm = QPixmap(14, 14)
             pm.fill(QColor(col))
-            m.addAction(QIcon(pm), name, lambda c=col: choice.append(c))
-        m.addAction("No colour", lambda: choice.append(""))
-        m.addAction("More colours…", lambda: choice.append("?"))
+            m.addAction(QIcon(pm), tr_(name), lambda c=col: choice.append(c))
+        m.addAction(tr_("No colour"), lambda: choice.append(""))
+        m.addAction(tr_("More colours…"), lambda: choice.append("?"))
         m.exec(self.cursor().pos())
         if not choice:
             return None
@@ -1418,7 +1453,7 @@ class Slides(QMainWindow):
     def fill_colour(self) -> None:
         sel = self.selected()
         if not sel:
-            return self.statusBar().showMessage("Select a shape or text box first", 3000)
+            return self.statusBar().showMessage(tr_("Select a shape or text box first"), 3000)
         col = self._pick("Shape Fill", sel[0].e.get("fill"))
         if col is None:
             return
@@ -1430,7 +1465,7 @@ class Slides(QMainWindow):
     def outline_colour(self) -> None:
         sel = self.selected()
         if not sel:
-            return self.statusBar().showMessage("Select a shape first", 3000)
+            return self.statusBar().showMessage(tr_("Select a shape first"), 3000)
         col = self._pick("Shape Outline", sel[0].e.get("line"))
         if col is None:
             return
@@ -1502,7 +1537,7 @@ class Slides(QMainWindow):
         for s in self.deck.slides:
             s["transition"] = name
         self.changed()
-        self.statusBar().showMessage(f"{name} transition applied to all slides", 3000)
+        self.statusBar().showMessage(tr_("{name} transition applied to all slides", name=name), 3000)
 
     def preview_transition(self) -> None:
         if self.cur == 0 or self.slide().get("transition", "None") == "None":
@@ -1591,8 +1626,29 @@ class Slides(QMainWindow):
         w.show()
         _windows.append(w)
 
+    def new_from_template(self) -> None:
+        from . import gallery
+        got = gallery.use(self, self.TEMPLATES)
+        if got:
+            t, p, folder = got
+            w = self if self.path is None and not self.modified else type(self)()
+            w.open_path(p)
+            folder.cleanup()
+            w.path, w.untitled = None, t.name
+            w.reload()
+            w._title()
+            if w is not self:
+                w.show()
+                _windows.append(w)
+
+    def save_template(self) -> None:
+        from . import gallery
+        p = gallery.save_as_template(self, self.TEMPLATES, self.path.stem if self.path else self.untitled, lambda p: self.deck.save(p))
+        if p:
+            self.statusBar().showMessage(tr_("Saved the template {stem}", stem=p.stem), 4000)
+
     def open(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Open", str(Path.home() / "Documents"), self.OPEN_FILTERS)
+        path, _ = QFileDialog.getOpenFileName(self, tr_("Open"), str(Path.home() / "Documents"), self.OPEN_FILTERS)
         if not path:
             return
         if self.path is None and not self.modified:
@@ -1603,30 +1659,21 @@ class Slides(QMainWindow):
             w.show()
             _windows.append(w)
 
-    @staticmethod
-    def _soffice() -> str:
-        s = shutil.which("soffice") or shutil.which("libreoffice")
-        if not s:
-            raise D.DeckError("This needs LibreOffice, which is not installed.")
-        return s
-
     def open_path(self, p: Path) -> bool:
         ext = p.suffix.lower()
         try:
             if ext == self.EXT:
                 deck = self.DECK.load(p)
-            elif ext == ".pptx":
+            elif ext in (".pptx", ".pptm", ".ppsx", ".ppsm", ".potx", ".potm"):
                 deck = D.Deck.load_pptx(p)
-            elif ext in (".odp", ".ppt"):
-                with tempfile.TemporaryDirectory() as td:
-                    subprocess.run([self._soffice(), "--headless", "--convert-to", "pptx", "--outdir", td, str(p)],
-                                   check=True, capture_output=True, timeout=180)
-                    deck = D.Deck.load_pptx(Path(td) / (p.stem + ".pptx"))
+            elif ext in (".odp", ".otp", ".fodp", ".ppt", ".pps", ".pot"):
+                deck = formats.read_deck(p)
             else:
                 deck = self.open_other(p)
-        except (D.DeckError, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
-            QMessageBox.warning(self, self.APP_NAME, f"Could not open {p.name}:\n{exc}")
+        except (D.DeckError, OSError, ValueError, KeyError) as exc:
+            QMessageBox.warning(self, self.APP_NAME, tr_("Could not open {name}:\n{exc}", name=p.name, exc=exc))
             return False
+        formats_note.show(self, self.APP_NAME, p.name, getattr(deck, "lost", []))
         if not isinstance(deck, self.DECK):
             deck = self.DECK(deck.slides, deck.size, deck.theme, deck.meta, deck.media)
         self.deck = deck
@@ -1638,7 +1685,7 @@ class Slides(QMainWindow):
         return True
 
     def open_other(self, p: Path) -> D.Deck:
-        raise D.DeckError(f"Unsupported file type {p.suffix}")
+        raise D.DeckError(tr_("Unsupported file type {suffix}", suffix=p.suffix))
 
     def save(self) -> bool:
         if self.path is None:
@@ -1647,7 +1694,7 @@ class Slides(QMainWindow):
 
     def save_as(self) -> bool:
         start = str(self.path or Path.home() / "Documents" / (self.untitled + self.EXT))
-        path, flt = QFileDialog.getSaveFileName(self, "Save As", start, self.FILTERS)
+        path, flt = QFileDialog.getSaveFileName(self, tr_("Save As"), start, self.FILTERS)
         if not path:
             return False
         p = Path(path)
@@ -1663,47 +1710,42 @@ class Slides(QMainWindow):
             if ext == ".pptx":
                 self.deck.save_pptx(p)
             elif ext == ".odp":
-                with tempfile.TemporaryDirectory() as td:
-                    tmp = Path(td) / (p.stem + ".pptx")
-                    self.deck.save_pptx(tmp)
-                    subprocess.run([self._soffice(), "--headless", "--convert-to", "odp", "--outdir", td, str(tmp)],
-                                   check=True, capture_output=True, timeout=180)
-                    shutil.move(str(Path(td) / (p.stem + ".odp")), p)
+                formats.write_odp(self.deck, p)
             else:
                 p = p.with_suffix(self.EXT)
                 self.deck.save(p)
                 self.path = p
                 self.modified = False
-        except (OSError, D.DeckError, ValueError, subprocess.SubprocessError) as exc:
-            QMessageBox.warning(self, self.APP_NAME, f"Could not save {p.name}:\n{exc}")
+        except (OSError, D.DeckError, ValueError) as exc:
+            QMessageBox.warning(self, self.APP_NAME, tr_("Could not save {name}:\n{exc}", name=p.name, exc=exc))
             return False
-        self.statusBar().showMessage(f"Saved {p}", 4000)
+        self.statusBar().showMessage(tr_("Saved {x}", x=p), 4000)
         self._title()
         return True
 
     def export_pdf(self, path: str | None = None) -> None:
         if not path:
             start = str(Path.home() / "Documents" / ((self.path.stem if self.path else self.untitled) + ".pdf"))
-            path, _ = QFileDialog.getSaveFileName(self, "Export as PDF", start, "PDF (*.pdf)")
+            path, _ = QFileDialog.getSaveFileName(self, tr_("Export as PDF"), start, "PDF (*.pdf)")
         if path:
             printer = QPrinter(QPrinter.HighResolution)
             printer.setOutputFormat(QPrinter.PdfFormat)
             printer.setOutputFileName(path)
             render_to_printer(self.deck, printer)
-            self.statusBar().showMessage(f"Exported {path}", 4000)
+            self.statusBar().showMessage(tr_("Exported {x}", x=path), 4000)
 
     def export_pictures(self, folder: str | None = None) -> list[Path]:
         if not folder:
-            folder = QFileDialog.getExistingDirectory(self, "Export slides to folder", str(Path.home() / "Pictures"))
+            folder = QFileDialog.getExistingDirectory(self, tr_("Export slides to folder"), str(Path.home() / "Pictures"))
         if not folder:
             return []
         stem = self.path.stem if self.path else self.untitled
         out = []
         for i in range(len(self.deck.slides)):
-            f = Path(folder) / f"{stem} - Slide {i + 1}.png"
+            f = Path(folder) / tr_("{stem} - Slide {i_1}.png", stem=stem, i_1=i + 1)
             render_slide(self.deck, i, 1920).save(str(f))
             out.append(f)
-        self.statusBar().showMessage(f"Saved {len(out)} pictures in {folder}", 4000)
+        self.statusBar().showMessage(tr_("Saved {out} pictures in {folder}", out=len(out), folder=folder), 4000)
         return out
 
     def print_deck(self) -> None:
@@ -1712,14 +1754,14 @@ class Slides(QMainWindow):
             render_to_printer(self.deck, printer)
 
     def properties(self) -> None:
-        title, ok = QInputDialog.getText(self, "Properties", "Title:", text=self.deck.meta.get("title", ""))
+        title, ok = QInputDialog.getText(self, tr_("Properties"), tr_("Title:"), text=self.deck.meta.get("title", ""))
         if ok:
             self.deck.meta["title"] = title
             self.changed()
 
     def closeEvent(self, e) -> None:
         if self.modified:
-            r = QMessageBox.question(self, self.APP_NAME, f"Save changes to {self.path.name if self.path else self.untitled}?",
+            r = QMessageBox.question(self, self.APP_NAME, tr_("Save changes to {x}?", x=self.path.name if self.path else self.untitled),
                                      QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
             if r == QMessageBox.Cancel or (r == QMessageBox.Save and not self.save()):
                 e.ignore()

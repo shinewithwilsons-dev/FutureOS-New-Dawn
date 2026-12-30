@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.6.8: fixes the causes of the errors a fresh 0.6.7 logged at start-up.
+set -e
+# 1. The first login after installing takes longer than the 40 s Plasma gives its splash screen, so the splash was
+#    killed before the desktop was ready and counted as a failed service. It still closes as soon as the desktop is up.
+mkdir -p /etc/systemd/user/plasma-ksplash.service.d
+printf '[Service]\nTimeoutSec=180\n' > /etc/systemd/user/plasma-ksplash.service.d/10-future.conf
+# 2. Debian's sound rule jumps to a label that is misspelt further down. Our copy has the right name; when Debian
+#    corrects its own, this copy is not made.
+R=/usr/lib/udev/rules.d/90-alsa-restore.rules; O=/etc/udev/rules.d/90-alsa-restore.rules
+if grep -q 'GOTO="alsa_restore_std"' $R && ! grep -q 'LABEL="alsa_restore_std"' $R; then
+  mkdir -p /etc/udev/rules.d
+  awk '/^LABEL="alsa_restore_go"/ && ++n == 2 { sub("alsa_restore_go", "alsa_restore_std") } 1' $R > $O
+  grep -q 'LABEL="alsa_restore_std"' $O
+fi
+# 3. Bluetooth's file service offered phones the address book of GNOME's Evolution, which FutureOS New Dawn does not have.
+#    Sending and receiving files, and reading a phone's own contacts, do not use these two parts.
+mkdir -p /etc/systemd/user/obex.service.d
+printf '[Service]\nExecStart=\nExecStart=/usr/libexec/bluetooth/obexd --noplugin=pbap,irmc\n' > /etc/systemd/user/obex.service.d/10-future.conf
+# 4. A game controller's calibration is only put back when one has been saved.
+R=/usr/lib/udev/rules.d/60-joystick.rules
+if [ -f $R ]; then
+  sed 's|^RUN+="/usr/bin/jscal-restore|TEST=="/var/lib/joystick/joystick.state", &|' $R > /etc/udev/rules.d/60-joystick.rules
+  grep -q '^TEST=="/var/lib/joystick/joystick.state", RUN' /etc/udev/rules.d/60-joystick.rules
+fi
+udevadm verify --no-summary /etc/udev/rules.d/60-joystick.rules $( [ -f $O ] && echo $O )

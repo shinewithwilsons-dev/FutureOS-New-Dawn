@@ -1,0 +1,4 @@
+# sound and video formats for every app; LibreOffice used to bring these along
+gstreamer1.0-libav
+gstreamer1.0-plugins-bad
+gstreamer1.0-plugins-ugly

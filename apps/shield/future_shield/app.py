@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Shield window: dashboard, scans, vault, removal tools, protection, history, settings."""
 from __future__ import annotations
 
@@ -19,12 +20,22 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__, checks, privileged, scanner, tools
+from future_lang import tr
 
 # ------------------------------------------------------------------ look
 BG, PANEL, CARD, LINE = "#161b22", "#1f2630", "#263040", "#33404f"
 TEXT, MUTED, ACCENT = "#e6edf3", "#8b98a8", "#3aa3e3"
 COLOURS = {checks.GOOD: "#2ea86b", checks.WARN: "#e8a23a", checks.BAD: "#e5534b", checks.UNKNOWN: "#7d8a99"}
 HEADLINES = {checks.GOOD: "You're protected", checks.WARN: "Needs your attention", checks.BAD: "Your PC is at risk"}
+
+
+def too_big_text(n: int, partly: int = 0) -> str:
+    out = []
+    if n:
+        out.append(tr("{n:,} file{s_if} too big to check for viruses", n=n, s_if='s were' if n != 1 else ' was'))
+    if partly:
+        out.append(tr("{partly:,} archive{s_if} too big to fully check", partly=partly, s_if='s were' if partly != 1 else ' was'))
+    return tr("{a} and {b}", a=out[0], b=out[1]) if len(out) == 2 else "".join(out)
 
 QSS = f"""
 QWidget {{ background: {BG}; color: {TEXT}; font-size: 10pt; }}
@@ -61,13 +72,13 @@ QMenu::item:selected {{ background: #24405a; }}
 
 def human_time(ts: float) -> str:
     if not ts:
-        return "never"
+        return tr("never")
     d = datetime.fromtimestamp(ts)
     today = datetime.now().date()
     if d.date() == today:
-        return f"today, {d:%H:%M}"
+        return tr("today, {time}", time=f"{d:%H:%M}")
     if (today - d.date()).days == 1:
-        return f"yesterday, {d:%H:%M}"
+        return tr("yesterday, {time}", time=f"{d:%H:%M}")
     return f"{d:%d %b %Y, %H:%M}"
 
 
@@ -199,11 +210,11 @@ class ModuleTile(QFrame):
         self.setObjectName("Tile")
         self.icon = QLabel()
         self.icon.setAlignment(Qt.AlignCenter)
-        self.name = QLabel(name)
+        self.name = QLabel(tr(name))
         self.name.setAlignment(Qt.AlignCenter)
         self.name.setStyleSheet("font-weight: 600;")
         self.name.setWordWrap(True)  # 0.2.1: long names (Real-time protection) wrap instead of being cut off
-        self.state = QLabel("Checking…")
+        self.state = QLabel(tr("Checking…"))
         self.state.setObjectName("Muted")
         self.state.setAlignment(Qt.AlignCenter)
         self.state.setWordWrap(True)
@@ -219,13 +230,13 @@ class ModuleTile(QFrame):
 
     def set(self, level: str, text: str):
         self.icon.setPixmap(shield_icon(COLOURS[level], 52, MARKS[level]))
-        self.state.setText(text)
-        self.setToolTip(text)
+        self.state.setText(tr(text))
+        self.setToolTip(tr(text))
 
 
 def table(headers: list[str]) -> QTableWidget:
     t = QTableWidget(0, len(headers))
-    t.setHorizontalHeaderLabels(headers)
+    t.setHorizontalHeaderLabels(tr(list(headers)))
     t.verticalHeader().hide()
     t.setAlternatingRowColors(True)
     t.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -239,7 +250,7 @@ def table(headers: list[str]) -> QTableWidget:
 
 def cell(text: str, data=None, colour: str | None = None, check: bool | None = None) -> QTableWidgetItem:
     it = QTableWidgetItem(text)
-    it.setToolTip(text)
+    it.setToolTip(tr(text))
     if data is not None:
         it.setData(Qt.UserRole, data)
     if colour:
@@ -255,11 +266,11 @@ def page(title: str, subtitle: str = "") -> tuple[QWidget, QVBoxLayout]:
     v = QVBoxLayout(w)
     v.setContentsMargins(26, 22, 26, 22)
     v.setSpacing(12)
-    h = QLabel(title)
+    h = QLabel(tr(title))
     h.setObjectName("H1")
     v.addWidget(h)
     if subtitle:
-        s = QLabel(subtitle)
+        s = QLabel(tr(subtitle))
         s.setObjectName("Muted")
         s.setWordWrap(True)
         v.addWidget(s)
@@ -270,7 +281,7 @@ def page(title: str, subtitle: str = "") -> tuple[QWidget, QVBoxLayout]:
 class Window(QMainWindow):
     def __init__(self, results=None, start_scan: list[str] | None = None):
         super().__init__()
-        self.setWindowTitle("Future Shield")
+        self.setWindowTitle(tr("Future Shield"))
         self.setWindowIcon(QIcon.fromTheme("future-shield", QIcon(shield_icon(ACCENT, 64))))
         self.resize(1120, 720)
         self.setStyleSheet(QSS)
@@ -316,7 +327,7 @@ class Window(QMainWindow):
         logo.setContentsMargins(16, 0, 0, 14)
         ic = QLabel()
         ic.setPixmap(shield_icon(ACCENT, 34))
-        name = QLabel("<b>Future Shield</b><br><span style='color:#8b98a8'>Security</span>")
+        name = QLabel(tr("<b>Future Shield</b><br><span style='color:#8b98a8'>Security</span>"))
         logo.addWidget(ic)
         logo.addWidget(name, 1)
         v.addLayout(logo)
@@ -325,7 +336,7 @@ class Window(QMainWindow):
         for key, label, glyph in (("dashboard", "Dashboard", "⌂"), ("scan", "Scan", "⟳"), ("vault", "Vault", "▣"),
                                   ("tools", "Removal tools", "✚"), ("protection", "Protection", "⛨"),
                                   ("web", "Web protection", "◎"), ("history", "History", "☰"), ("settings", "Settings", "⚙")):
-            b = QPushButton(f"{glyph}    {label}")
+            b = QPushButton(f"{glyph}    {tr(label)}")
             b.setObjectName("Nav")
             b.setCheckable(True)
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -339,7 +350,7 @@ class Window(QMainWindow):
         self.side_status.setWordWrap(True)
         self.side_status.setContentsMargins(16, 0, 12, 4)
         v.addWidget(self.side_status)
-        ver = QLabel(f"Version {__version__}")
+        ver = QLabel(tr("Version {version}", version=__version__))
         ver.setObjectName("Muted")
         ver.setContentsMargins(16, 0, 0, 0)
         v.addWidget(ver)
@@ -363,10 +374,10 @@ class Window(QMainWindow):
         pv = QVBoxLayout(panel)
         pv.setContentsMargins(22, 18, 22, 18)
         top = QHBoxLayout()
-        self.headline = QLabel("Checking your PC…")
+        self.headline = QLabel(tr("Checking your PC…"))
         self.headline.setObjectName("H2")
         top.addWidget(self.headline, 1)
-        recheck = QPushButton("Check again")
+        recheck = QPushButton(tr("Check again"))
         recheck.clicked.connect(self.refresh_status)
         top.addWidget(recheck)
         pv.addLayout(top)
@@ -408,17 +419,17 @@ class Window(QMainWindow):
         bar.setObjectName("Panel")
         bh = QHBoxLayout(bar)
         bh.setContentsMargins(16, 12, 16, 12)
-        quick = QPushButton("Quick scan")
+        quick = QPushButton(tr("Quick scan"))
         quick.setObjectName("Primary")
         quick.clicked.connect(lambda: self.start_scan("quick"))
         bh.addWidget(quick)
         self.dash_scan_text = QLabel("")
         self.dash_scan_text.setObjectName("Muted")
         bh.addWidget(self.dash_scan_text, 1, Qt.AlignCenter)
-        full = QPushButton("Full scan")
+        full = QPushButton(tr("Full scan"))
         full.clicked.connect(lambda: self.start_scan("full"))
         bh.addWidget(full)
-        custom = QPushButton("Scan a folder…")
+        custom = QPushButton(tr("Scan a folder…"))
         custom.clicked.connect(self.choose_custom_scan)
         bh.addWidget(custom)
         v.addWidget(bar)
@@ -426,7 +437,11 @@ class Window(QMainWindow):
         return w
 
     def refresh_status(self):
-        self.headline.setText("Checking your PC…")
+        old = getattr(self, "status_worker", None)
+        if old is not None and old.isRunning():         # replacing a running thread would crash the app
+            old.finished.connect(self.refresh_status)
+            return
+        self.headline.setText(tr("Checking your PC…"))
         self.ring.set_state(checks.UNKNOWN, 0, busy=True)
         self.status_worker = Worker(checks.run_all)
         self.status_worker.done.connect(self.show_status)
@@ -434,7 +449,7 @@ class Window(QMainWindow):
 
     def show_status(self, results):
         if isinstance(results, Exception):
-            self.headline.setText(f"Check failed: {results}")
+            self.headline.setText(tr("Check failed: {results}", results=results))
             self.ring.set_state(checks.UNKNOWN)
             return
         self.statuses = results
@@ -443,26 +458,28 @@ class Window(QMainWindow):
                 self.tiles[s.name].set(s.level, s.message)
         level = checks.overall(results)
         problems = [s for s in results if s.level in (checks.BAD, checks.WARN)]
-        self.headline.setText(HEADLINES[level])
+        self.headline.setText(tr(HEADLINES[level]))
         self.headline.setStyleSheet(f"color: {COLOURS[level]};")
         if not self.job:
             self.ring.set_state(level)
-            self.ring_text.setText("All protections are on" if not problems else
-                                   f"{len(problems)} item{'s' if len(problems) != 1 else ''} to look at — see Protection")
-        self.side_status.setText(f"<span style='color:{COLOURS[level]}'>●</span> {HEADLINES[level]}")
+            self.ring_text.setText(tr("All protections are on") if not problems else
+                                   tr("{problems} item{s_if} to look at — see Protection", problems=len(problems), s_if='s' if len(problems) != 1 else ''))
+        self.side_status.setText(f"<span style='color:{COLOURS[level]}'>●</span> {tr(HEADLINES[level])}")
         self._fill_protection()
 
     def _update_last_scan(self):
         rec = tools.last_scan()
         if not rec:
-            self.last_tile.set(checks.WARN, "No scan yet — run a quick scan")
-            self.dash_scan_text.setText("You haven't scanned this PC yet.")
+            self.last_tile.set(checks.WARN, tr("No scan yet — run a quick scan"))
+            self.dash_scan_text.setText(tr("You haven't scanned this PC yet."))
             return
         n = rec.get("threats", 0)
         old = time.time() - rec["time"] > 8 * 86400
-        level = checks.BAD if n and rec.get("unresolved") else checks.WARN if old else checks.GOOD
-        txt = f"{(rec.get('scan') or 'Last').title()} scan {human_time(rec['time'])}: " + \
-              (f"{n} threat{'s' if n != 1 else ''}" if n else "no threats")
+        big, partly = rec.get("too_big", 0), rec.get("partly", 0)
+        level = checks.BAD if n and rec.get("unresolved") else checks.WARN if old or big or partly else checks.GOOD
+        txt = tr("{x} scan {x2}: ", x=(rec.get('scan') or 'Last').title(), x2=human_time(rec['time'])) + \
+              (tr("{n} threat{s_if}", n=n, s_if='s' if n != 1 else '') if n else tr("no threats")) + \
+              (f", {too_big_text(big, partly)}" if big or partly else "")
         self.last_tile.set(level, txt)
         self.dash_scan_text.setText(txt)
 
@@ -474,19 +491,19 @@ class Window(QMainWindow):
         for kind, label, tip in (("quick", "Quick scan", "Downloads, Desktop, Documents, startup folders and temporary files"),
                                  ("full", "Full scan", "Your whole home folder, USB drives, /opt, /usr/local and temporary files"),
                                  ("custom", "Custom scan…", "Choose a folder or file")):
-            b = QPushButton(label)
-            b.setToolTip(tip)
+            b = QPushButton(tr(label))
+            b.setToolTip(tr(tip))
             b.setObjectName("Primary" if kind == "quick" else "")
             b.clicked.connect(lambda _c=False, k=kind: self.choose_custom_scan() if k == "custom" else self.start_scan(k))
             choose.addWidget(b)
         choose.addStretch(1)
-        self.cancel_btn = QPushButton("Stop scan")
+        self.cancel_btn = QPushButton(tr("Stop scan"))
         self.cancel_btn.setObjectName("Danger")
         self.cancel_btn.hide()
         self.cancel_btn.clicked.connect(self.cancel_scan)
         choose.addWidget(self.cancel_btn)
         v.addLayout(choose)
-        self.scan_title = QLabel("Ready to scan.")
+        self.scan_title = QLabel(tr("Ready to scan."))
         self.scan_title.setObjectName("H2")
         v.addWidget(self.scan_title)
         self.scan_bar = QProgressBar()
@@ -503,13 +520,13 @@ class Window(QMainWindow):
         self.threat_table.setColumnWidth(3, 70)
         v.addWidget(self.threat_table, 1)
         acts = QHBoxLayout()
-        self.to_vault_btn = QPushButton("Move to Vault")
+        self.to_vault_btn = QPushButton(tr("Move to Vault"))
         self.to_vault_btn.setObjectName("Primary")
         self.to_vault_btn.clicked.connect(lambda: self.act_on_threats("vault"))
-        self.delete_btn = QPushButton("Delete")
+        self.delete_btn = QPushButton(tr("Delete"))
         self.delete_btn.setObjectName("Danger")
         self.delete_btn.clicked.connect(lambda: self.act_on_threats("delete"))
-        self.allow_btn = QPushButton("Allow (not a threat)")
+        self.allow_btn = QPushButton(tr("Allow (not a threat)"))
         self.allow_btn.clicked.connect(lambda: self.act_on_threats("allow"))
         for b in (self.to_vault_btn, self.delete_btn, self.allow_btn):
             b.setEnabled(False)
@@ -523,17 +540,17 @@ class Window(QMainWindow):
 
     def choose_custom_scan(self):
         menu = QMenu(self)
-        menu.addAction("Scan a folder…", lambda: self._pick(folder=True))
-        menu.addAction("Scan files…", lambda: self._pick(folder=False))
+        menu.addAction(tr("Scan a folder…"), lambda: self._pick(folder=True))
+        menu.addAction(tr("Scan files…"), lambda: self._pick(folder=False))
         menu.exec(self.cursor().pos())
 
     def _pick(self, folder: bool):
         start = str(Path.home() / "Downloads")
         if folder:
-            d = QFileDialog.getExistingDirectory(self, "Folder to scan", start)
+            d = QFileDialog.getExistingDirectory(self, tr("Folder to scan"), start)
             paths = [d] if d else []
         else:
-            paths, _ = QFileDialog.getOpenFileNames(self, "Files to scan", start)
+            paths, _ = QFileDialog.getOpenFileNames(self, tr("Files to scan"), start)
         if paths:
             self.start_scan("custom", [Path(p) for p in paths])
 
@@ -545,10 +562,11 @@ class Window(QMainWindow):
         self.go("scan")
         self.threat_table.setRowCount(0)
         self.scan_summary.setText("")
+        self.scan_file.setToolTip("")
         for b in (self.to_vault_btn, self.delete_btn, self.allow_btn):
             b.setEnabled(False)
         self.cancel_btn.show()
-        self.scan_title.setText(f"{kind.title()} scan: finding files…")
+        self.scan_title.setText(tr("{kind_title} scan: finding files…", kind_title=kind.title()))
         self.scan_bar.setValue(0)
         self.job = scanner.ScanJob(kind, targets, self.settings["exclusions"], self.settings["allowed_hashes"])
         self.scan_worker = Worker(self.job.run)
@@ -562,11 +580,10 @@ class Window(QMainWindow):
         frac = r.files_scanned / r.files_total if r.files_total else 0
         self.scan_bar.setValue(int(frac * 1000))
         if r.files_total:
-            self.scan_title.setText(f"{r.kind.title()} scan: {r.files_scanned:,} of {r.files_total:,} files"
-                                    f" · {len(r.threats)} threat{'s' if len(r.threats) != 1 else ''}")
+            self.scan_title.setText(tr("{r_kind_title} scan: {r_files_scanned:,} of {r_files_total:,} files · {r_threats} threat{s_if}", r_kind_title=r.kind.title(), r_files_scanned=r.files_scanned, r_files_total=r.files_total, r_threats=len(r.threats), s_if='s' if len(r.threats) != 1 else ''))
         self.scan_file.setText(path)
         self.ring.set_state(checks.UNKNOWN, frac, busy=True)
-        self.ring_text.setText(f"Scanning… {int(frac * 100)}%")
+        self.ring_text.setText(tr("Scanning… {int_frac_100}%", int_frac_100=int(frac * 100)))
         self.dash_scan_text.setText(self.scan_title.text())
         if self.threat_table.rowCount() != len(r.threats):
             self._fill_threats(r.threats)
@@ -586,42 +603,57 @@ class Window(QMainWindow):
     def cancel_scan(self):
         if self.job:
             self.job.cancel()
-            self.scan_title.setText("Stopping…")
+            self.scan_title.setText(tr("Stopping…"))
 
     def _scan_done(self, r):
         self.job = None
         self.cancel_btn.hide()
         self.scan_file.setText("")
         if isinstance(r, Exception):
-            self.scan_title.setText(f"The scan could not run: {r}")
+            self.scan_title.setText(tr("The scan could not run: {r}", r=r))
             self.show_status(self.statuses) if self.statuses else self.refresh_status()
             return
         self.result = r
         self.scan_bar.setValue(1000 if not r.cancelled else self.scan_bar.value())
         n = len(r.threats)
         mins, secs = divmod(int(r.seconds), 60)
-        dur = f"{mins} min {secs} s" if mins else f"{secs} s"
+        dur = tr("{mins} min {secs} s", mins=mins, secs=secs) if mins else f"{secs} s"
         if r.cancelled:
-            self.scan_title.setText(f"Scan stopped after {r.files_scanned:,} files.")
+            self.scan_title.setText(tr("Scan stopped after {r_files_scanned:,} files.", r_files_scanned=r.files_scanned))
         elif n:
-            self.scan_title.setText(f"{n} threat{'s' if n != 1 else ''} found in {r.files_scanned:,} files.")
+            self.scan_title.setText(tr("{n} threat{s_if_n_1_else} found in {r_files_scanned:,} files.", n=n, s_if_n_1_else='s' if n != 1 else '', r_files_scanned=r.files_scanned))
             self.scan_title.setStyleSheet(f"color: {COLOURS[checks.BAD]};")
+        elif r.too_big or r.partly:
+            self.scan_title.setText(tr("No threats found in {r_files_scanned:,} files, but {x}.", r_files_scanned=r.files_scanned, x=too_big_text(len(r.too_big), len(r.partly))))
+            self.scan_title.setStyleSheet(f"color: {COLOURS[checks.WARN]};")
         else:
-            self.scan_title.setText(f"No threats found. {r.files_scanned:,} files scanned in {dur}.")
+            self.scan_title.setText(tr("No threats found. {r_files_scanned:,} files scanned in {dur}.", r_files_scanned=r.files_scanned, dur=dur))
             self.scan_title.setStyleSheet(f"color: {COLOURS[checks.GOOD]};")
-        self.scan_summary.setText(f"{r.files_scanned:,} files · {dur} · engine: {r.engine or '—'}"
-                                  + (f" · {len(r.errors)} could not be read" if r.errors else ""))
+        self.scan_summary.setText(tr("{r_files_scanned:,} files · {dur} · engine: {r_engine_or}", r_files_scanned=r.files_scanned, dur=dur, r_engine_or=r.engine or '—')
+                                  + (tr(" · {r_errors} could not be read", r_errors=len(r.errors)) if r.errors else "")
+                                  + (tr(" · {r_too_big} too big to check", r_too_big=len(r.too_big)) if r.too_big else "")
+                                  + (tr(" · {r_partly} partly checked", r_partly=len(r.partly)) if r.partly else ""))
+        notes = []
+        for what, paths in (("Too big to check for viruses", r.too_big), ("Too big to fully check", r.partly)):
+            if paths:
+                notes.append(f"{what}: " + ", ".join(Path(p).name for p in paths[:3])
+                             + (f" and {len(paths) - 3} more" if len(paths) > 3 else ""))
+        if notes:
+            self.scan_file.setText("\n".join(notes))
+            self.scan_file.setToolTip("\n".join((r.too_big + r.partly)[:40]))
         self._fill_threats(r.threats)
         for b in (self.to_vault_btn, self.delete_btn, self.allow_btn):
             b.setEnabled(bool(n))
         tools.log_event("scan", self.scan_title.text(), scan=r.kind, threats=n, unresolved=n,
                         files=r.files_scanned, cancelled=r.cancelled, targets=r.targets[:10],
+                        too_big=len(r.too_big), too_big_files=r.too_big[:50],
+                        partly=len(r.partly), partly_files=r.partly[:50],
                         found=[{"path": t.path, "name": t.name} for t in r.threats[:50]])
         self._update_last_scan()
         self.show_status(self.statuses) if self.statuses else self.refresh_status()
         if n:
             self.ring.set_state(checks.BAD)
-            self.ring_text.setText(f"{n} threat{'s' if n != 1 else ''} need your decision — see Scan")
+            self.ring_text.setText(tr("{n} threat{s_if_n_1_else} need your decision — see Scan", n=n, s_if_n_1_else='s' if n != 1 else ''))
             QApplication.alert(self)
 
     def _checked_threats(self) -> list[scanner.Threat]:
@@ -637,18 +669,17 @@ class Window(QMainWindow):
     def act_on_threats(self, how: str):
         chosen = self._checked_threats()
         if not chosen:
-            QMessageBox.information(self, "Future Shield", "Tick the threats you want to deal with first.")
+            QMessageBox.information(self, tr("Future Shield"), tr("Tick the threats you want to deal with first."))
             return
         if how == "delete":
-            if QMessageBox.warning(self, "Delete threats",
-                                   f"Delete {len(chosen)} file{'s' if len(chosen) != 1 else ''} for good?\n\n"
-                                   "Deleted files can't be brought back. Move to Vault keeps a safe copy instead.",
+            if QMessageBox.warning(self, tr("Delete threats"),
+                                   tr("Delete {chosen} file{s_if} for good?\n\nDeleted files can't be brought back. Move to Vault keeps a safe copy instead.", chosen=len(chosen), s_if='s' if len(chosen) != 1 else ''),
                                    QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel) != QMessageBox.Yes:
                 return
         if how == "allow":
-            if QMessageBox.question(self, "Allow files",
-                                    "Only allow files you trust completely. Future Shield will stop reporting "
-                                    "these exact files (by their fingerprint).") != QMessageBox.Yes:
+            if QMessageBox.question(self, tr("Allow files"),
+                                    tr("Only allow files you trust completely. Future Shield will stop reporting "
+                                    "these exact files (by their fingerprint).")) != QMessageBox.Yes:
                 return
             from .vault import sha256_file
             for th in chosen:
@@ -658,9 +689,9 @@ class Window(QMainWindow):
                         self.settings["allowed_hashes"].append(h)
                     th.action = "Allowed"
                 except OSError as exc:
-                    th.action = f"Failed: {exc.strerror}"
+                    th.action = tr("Failed: {exc_strerror}", exc_strerror=exc.strerror)
             tools.save_settings(self.settings)
-            tools.log_event("allow", f"Allowed {len(chosen)} file(s)", files=[t.path for t in chosen])
+            tools.log_event("allow", tr("Allowed {chosen} file(s)", chosen=len(chosen)), files=[t.path for t in chosen])
             self._after_action()
             return
         self.setEnabled(False)
@@ -679,16 +710,16 @@ class Window(QMainWindow):
                 if t.name == threat_name:
                     if res.get("cancelled"):
                         continue
-                    t.action = f"Failed: {failed[t.path]}" if t.path in failed else \
+                    t.action = tr("Failed: {failed_t}", failed_t=failed[t.path]) if t.path in failed else \
                         ("Moved to Vault" if how == "vault" else "Deleted")
         self.setEnabled(True)
         errs = [r.get("error") for r in results if not r.get("ok") and r.get("error")]
         done = [t for t in chosen if t.action in ("Moved to Vault", "Deleted")]
         tools.log_event("vault" if how == "vault" else "delete",
-                        f"{'Moved' if how == 'vault' else 'Deleted'} {len(done)} threat(s)"
+                        tr("Moved {n} threat(s)", n=len(done)) if how == "vault" else tr("Deleted {n} threat(s)", n=len(done))
                         + (" to the Vault" if how == "vault" else ""), files=[t.path for t in done])
         if errs:
-            QMessageBox.warning(self, "Future Shield", "\n".join(errs)[:1500])
+            QMessageBox.warning(self, tr("Future Shield"), "\n".join(errs)[:1500])
         self._after_action()
         self.refresh_vault()
 
@@ -700,7 +731,7 @@ class Window(QMainWindow):
             if hist and hist[0].get("kind") != "scan":
                 pass
             if left == 0:
-                self.scan_title.setText("All threats have been dealt with.")
+                self.scan_title.setText(tr("All threats have been dealt with."))
                 self.scan_title.setStyleSheet(f"color: {COLOURS[checks.GOOD]};")
                 self.ring.set_state(checks.overall(self.statuses) if self.statuses else checks.GOOD)
                 self._mark_resolved()
@@ -708,9 +739,11 @@ class Window(QMainWindow):
 
     def _mark_resolved(self):
         # record that the latest scan's threats are handled, so the dashboard turns green again
-        tools.log_event("scan", "Threats from the last scan were dealt with", scan=self.result.kind if self.result else "",
+        tools.log_event("scan", tr("Threats from the last scan were dealt with"), scan=self.result.kind if self.result else "",
                         threats=len(self.result.threats) if self.result else 0, unresolved=0,
-                        files=self.result.files_scanned if self.result else 0, cancelled=False)
+                        files=self.result.files_scanned if self.result else 0, cancelled=False,
+                        too_big=len(self.result.too_big) if self.result else 0,
+                        partly=len(self.result.partly) if self.result else 0)
 
     # ============================================================ vault
     def _vault_page(self) -> QWidget:
@@ -731,13 +764,13 @@ class Window(QMainWindow):
                                  ("Restore to…", lambda: self.vault_action("restore-to"), ""),
                                  ("Scan again", lambda: self.vault_action("rescan"), ""),
                                  ("Delete for good", lambda: self.vault_action("delete"), "Danger")):
-            b = QPushButton(label)
+            b = QPushButton(tr(label))
             if obj:
                 b.setObjectName(obj)
             b.clicked.connect(slot)
             row.addWidget(b)
         row.addStretch(1)
-        empty = QPushButton("Empty the Vault")
+        empty = QPushButton(tr("Empty the Vault"))
         empty.setObjectName("Danger")
         empty.clicked.connect(lambda: self.vault_action("empty"))
         row.addWidget(empty)
@@ -758,10 +791,10 @@ class Window(QMainWindow):
             t.setItem(i, 4, cell(human_time(it["added"])))
             t.setItem(i, 5, cell(tools.human_size(it["size"])))
         total = sum(i["size"] for i in items)
-        self.vault_info.setText(f"{len(items)} item{'s' if len(items) != 1 else ''} in the Vault · {tools.human_size(total)}"
-                                if items else "The Vault is empty.")
+        self.vault_info.setText(tr("{items} item{s_if} in the Vault · {x2}", items=len(items), s_if='s' if len(items) != 1 else '', x2=tools.human_size(total))
+                                if items else tr("The Vault is empty."))
         self.vault_tile.set(checks.GOOD if not items else checks.WARN,
-                            "Empty" if not items else f"{len(items)} locked away · {tools.human_size(total)}")
+                            "Empty" if not items else tr("{items} locked away · {x}", items=len(items), x=tools.human_size(total)))
 
     def _vault_selected(self) -> list[dict]:
         out = []
@@ -774,33 +807,32 @@ class Window(QMainWindow):
     def vault_action(self, how: str):
         chosen = self.vault_items if how == "empty" else self._vault_selected()
         if not chosen:
-            QMessageBox.information(self, "Vault", "Tick or select a Vault item first." if how != "empty"
-                                    else "The Vault is already empty.")
+            QMessageBox.information(self, tr("Vault"), tr("Tick or select a Vault item first.") if how != "empty"
+                                    else tr("The Vault is already empty."))
             return
         names = "\n".join(Path(c["original_path"]).name for c in chosen[:10]) + ("\n…" if len(chosen) > 10 else "")
         if how in ("delete", "empty"):
-            if QMessageBox.warning(self, "Delete for good", f"Delete these {len(chosen)} item(s) permanently?\n\n{names}",
+            if QMessageBox.warning(self, tr("Delete for good"), tr("Delete these {chosen} item(s) permanently?\n\n{names}", chosen=len(chosen), names=names),
                                    QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel) != QMessageBox.Yes:
                 return
             res = privileged.call("vault-delete", *[c["id"] for c in chosen])
-            tools.log_event("vault-delete", f"Deleted {len(chosen)} item(s) from the Vault")
+            tools.log_event("vault-delete", tr("Deleted {chosen} item(s) from the Vault", chosen=len(chosen)))
         elif how in ("restore", "restore-to"):
-            if QMessageBox.warning(self, "Restore", "These files were found to be malware. Restoring puts a working "
-                                   f"copy back on your PC.\n\n{names}\n\nRestore anyway?",
+            if QMessageBox.warning(self, tr("Restore"), tr("These files were found to be malware. Restoring puts a working copy back on your PC.\n\n{names}\n\nRestore anyway?", names=names),
                                    QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel) != QMessageBox.Yes:
                 return
             res = {"ok": True}
             for c in chosen:
                 args = ["vault-restore", c["id"]]
                 if how == "restore-to":
-                    dest, _ = QFileDialog.getSaveFileName(self, "Restore to", str(Path.home() / Path(c["original_path"]).name))
+                    dest, _ = QFileDialog.getSaveFileName(self, tr("Restore to"), str(Path.home() / Path(c["original_path"]).name))
                     if not dest:
                         continue
                     args += ["--dest", dest]
                 res = privileged.call(*args)
                 if not res.get("ok"):
                     break
-                tools.log_event("restore", f"Restored {Path(c['original_path']).name} from the Vault",
+                tools.log_event("restore", tr("Restored {x} from the Vault", x=Path(c['original_path']).name),
                                 path=res.get("restored"))
         else:  # rescan
             lines = []
@@ -810,11 +842,12 @@ class Window(QMainWindow):
                     break
                 lines.append(f"{Path(c['original_path']).name}: " +
                              (f"still infected ({res['threat']})" if res.get("still_infected") else
+                              "too big to check for viruses, so keep it in the Vault" if res.get("too_big") else
                               "no longer detected — it may have been a false alarm"))
             if res.get("ok"):
-                QMessageBox.information(self, "Scan again", "\n".join(lines))
+                QMessageBox.information(self, tr("Scan again"), "\n".join(lines))
         if not res.get("ok") and not res.get("cancelled"):
-            QMessageBox.warning(self, "Vault", res.get("error", "That didn't work."))
+            QMessageBox.warning(self, tr("Vault"), res.get("error", "That didn't work."))
         self.refresh_vault()
 
     # ============================================================ removal tools
@@ -843,12 +876,12 @@ class Window(QMainWindow):
             f = QFrame()
             f.setObjectName("Tile")
             fv = QVBoxLayout(f)
-            t = QLabel(title)
+            t = QLabel(tr(title))
             t.setObjectName("H2")
-            d = QLabel(desc)
+            d = QLabel(tr(desc))
             d.setObjectName("Muted")
             d.setWordWrap(True)
-            b = QPushButton(btn)
+            b = QPushButton(tr(btn))
             b.clicked.connect(slot)
             fv.addWidget(t)
             fv.addWidget(d, 1)
@@ -886,7 +919,7 @@ class Window(QMainWindow):
         self.startup_table.setColumnWidth(3, 150)
         self.startup_table.itemChanged.connect(self._startup_toggled)
         v.addWidget(self.startup_table)
-        note = QLabel("Untick to stop a program starting at login. Nothing is deleted, so you can switch it back on.")
+        note = QLabel(tr("Untick to stop a program starting at login. Nothing is deleted, so you can switch it back on."))
         note.setObjectName("Muted")
         v.addWidget(note)
         return w
@@ -911,9 +944,9 @@ class Window(QMainWindow):
         on = it.checkState() == Qt.Checked
         try:
             tools.set_startup_enabled(s, on)
-            tools.log_event("startup", f"{'Turned on' if on else 'Turned off'} startup item {s.name}", path=s.path)
+            tools.log_event("startup", tr("Turned on startup item {name}", name=s.name) if on else tr("Turned off startup item {name}", name=s.name), path=s.path)
         except Exception as exc:
-            QMessageBox.warning(self, "Startup programs", f"Could not change {s.name}: {exc}")
+            QMessageBox.warning(self, tr("Startup programs"), tr("Could not change {s_name}: {exc}", s_name=s.name, exc=exc))
             self.refresh_startup()
 
     def _extensions_panel(self) -> QWidget:
@@ -927,11 +960,11 @@ class Window(QMainWindow):
         self.ext_table.setColumnWidth(3, 80)
         v.addWidget(self.ext_table)
         row = QHBoxLayout()
-        rm = QPushButton("Remove ticked extensions")
+        rm = QPushButton(tr("Remove ticked extensions"))
         rm.setObjectName("Danger")
         rm.clicked.connect(self.remove_extensions)
         row.addWidget(rm)
-        note = QLabel("Close the browser first. Extensions installed by Future OS (like uBlock Origin Lite) are kept.")
+        note = QLabel(tr("Close the browser first. Extensions installed by FutureOS New Dawn (like uBlock Origin Lite) are kept."))
         note.setObjectName("Muted")
         row.addWidget(note, 1)
         v.addLayout(row)
@@ -945,7 +978,7 @@ class Window(QMainWindow):
         for i, e in enumerate(self.exts):
             managed = e.id in self.policy_ids
             t.setItem(i, 0, cell("", data=i, check=False))
-            t.setItem(i, 1, cell(e.name + ("  (Future OS)" if managed else "")))
+            t.setItem(i, 1, cell(e.name + ("  (FutureOS New Dawn)" if managed else "")))
             t.setItem(i, 2, cell(e.browser))
             t.setItem(i, 3, cell(e.version))
             t.setItem(i, 4, cell(e.risky or "Nothing unusual", colour="#e8a23a" if e.risky and not managed else None))
@@ -962,11 +995,11 @@ class Window(QMainWindow):
         for e in chosen:
             try:
                 tools.remove_extension(e, self.policy_ids)
-                tools.log_event("extension", f"Removed browser extension {e.name}", id=e.id)
+                tools.log_event("extension", tr("Removed browser extension {name}", name=e.name), id=e.id)
             except Exception as exc:
                 errs.append(f"{e.name}: {exc}")
         if errs:
-            QMessageBox.warning(self, "Browser extensions", "\n".join(errs))
+            QMessageBox.warning(self, tr("Browser extensions"), "\n".join(errs))
         self.refresh_extensions()
 
     def _junk_panel(self) -> QWidget:
@@ -978,7 +1011,7 @@ class Window(QMainWindow):
         self.junk_table.setColumnWidth(1, 200)
         self.junk_table.setColumnWidth(2, 360)
         v.addWidget(self.junk_table)
-        b = QPushButton("Clean ticked items")
+        b = QPushButton(tr("Clean ticked items"))
         b.setObjectName("Primary")
         b.clicked.connect(self.clean_junk)
         v.addWidget(b, 0, Qt.AlignLeft)
@@ -1003,8 +1036,8 @@ class Window(QMainWindow):
                 if p.exists():
                     freed += tools.clean_folder(p, only_owner=str(p) == "/tmp",
                                                 older_than_s=3600 if str(p) == "/tmp" else 0)
-        tools.log_event("clean", f"Junk cleaner freed {tools.human_size(freed)}")
-        QMessageBox.information(self, "Junk cleaner", f"Freed {tools.human_size(freed)}.")
+        tools.log_event("clean", tr("Junk cleaner freed {x}", x=tools.human_size(freed)))
+        QMessageBox.information(self, tr("Junk cleaner"), tr("Freed {x}.", x=tools.human_size(freed)))
         self.refresh_junk()
 
     def _suspicious_panel(self) -> QWidget:
@@ -1017,12 +1050,12 @@ class Window(QMainWindow):
         self.sus_table.setColumnWidth(2, 260)
         v.addWidget(self.sus_table)
         row = QHBoxLayout()
-        b = QPushButton("Fix ticked items")
+        b = QPushButton(tr("Fix ticked items"))
         b.setObjectName("Primary")
         b.clicked.connect(self.fix_suspicious)
         row.addWidget(b)
-        note = QLabel("Programs are stopped, login-file and cron lines are switched off (a backup is kept), "
-                      "fake downloads go to the Vault.")
+        note = QLabel(tr("Programs are stopped, login-file and cron lines are switched off (a backup is kept), "
+                      "fake downloads go to the Vault."))
         note.setObjectName("Muted")
         row.addWidget(note, 1)
         v.addLayout(row)
@@ -1075,9 +1108,9 @@ class Window(QMainWindow):
             errs += [x["error"] for x in res.get("failed", [])]
             if res.get("error") and not res.get("failed"):
                 errs.append(res["error"])
-        tools.log_event("suspicious", f"Suspicious activity: fixed {done} item(s)")
+        tools.log_event("suspicious", tr("Suspicious activity: fixed {done} item(s)", done=done))
         if errs:
-            QMessageBox.warning(self, "Suspicious activity", "\n".join(errs)[:1500])
+            QMessageBox.warning(self, tr("Suspicious activity"), "\n".join(errs)[:1500])
         self.refresh_suspicious()
         self.refresh_vault()
 
@@ -1095,17 +1128,17 @@ class Window(QMainWindow):
         dlg.done(0)
         if isinstance(res, Exception) or not res.get("ok"):
             if not (isinstance(res, dict) and res.get("cancelled")):
-                QMessageBox.warning(self, "Rootkit check", str(res if isinstance(res, Exception) else res.get("error")))
+                QMessageBox.warning(self, tr("Rootkit check"), str(res if isinstance(res, Exception) else res.get("error")))
             return
         warnings = res.get("warnings", [])
-        tools.log_event("rootkit", "Rootkit check: " + (f"{len(warnings)} warning line(s)" if warnings else "nothing found"))
+        tools.log_event("rootkit", tr("Rootkit check: ") + (tr("{warnings} warning line(s)", warnings=len(warnings)) if warnings else "nothing found"))
         d = QDialog(self)
-        d.setWindowTitle("Rootkit check")
+        d.setWindowTitle(tr("Rootkit check"))
         d.resize(700, 420)
         lay = QVBoxLayout(d)
-        lay.addWidget(QLabel("No rootkits or warnings found." if not warnings else
-                             "rkhunter reported the lines below. Many are harmless (for example after updates); "
-                             "anything mentioning a rootkit by name needs attention."))
+        lay.addWidget(QLabel(tr("No rootkits or warnings found.") if not warnings else
+                             tr("rkhunter reported the lines below. Many are harmless (for example after updates); "
+                             "anything mentioning a rootkit by name needs attention.")))
         if warnings:
             txt = QTextEdit()
             txt.setReadOnly(True)
@@ -1123,15 +1156,15 @@ class Window(QMainWindow):
 
     def _defs_done(self, res):
         if isinstance(res, dict) and res.get("ok"):
-            tools.log_event("definitions", "Virus definitions update started")
-            QMessageBox.information(self, "Virus definitions", "Updating. The new definitions are used within a minute.")
+            tools.log_event("definitions", tr("Virus definitions update started"))
+            QMessageBox.information(self, tr("Virus definitions"), tr("Updating. The new definitions are used within a minute."))
             QTimer.singleShot(5000, self.refresh_status)
         elif not (isinstance(res, dict) and res.get("cancelled")):
-            QMessageBox.warning(self, "Virus definitions", str(res.get("error") if isinstance(res, dict) else res))
+            QMessageBox.warning(self, tr("Virus definitions"), str(res.get("error") if isinstance(res, dict) else res))
 
     # ============================================================ protection
     def _protection_page(self) -> QWidget:
-        w, v = page("Protection", "Every part of Future OS that keeps you safe, and a button to fix anything that's off.")
+        w, v = page("Protection", "Every part of FutureOS New Dawn that keeps you safe, and a button to fix anything that's off.")
         self.prot_box = QVBoxLayout()
         self.prot_box.setSpacing(8)
         holder = QWidget()
@@ -1156,7 +1189,7 @@ class Window(QMainWindow):
             ic.setPixmap(shield_icon(COLOURS[s.level], 40, MARKS[s.level]))
             h.addWidget(ic)
             tv = QVBoxLayout()
-            tv.addWidget(QLabel(f"<b>{s.name}</b>"))
+            tv.addWidget(QLabel(f"<b>{tr(s.name)}</b>"))
             m = QLabel(s.message)
             m.setObjectName("Muted")
             m.setWordWrap(True)
@@ -1176,7 +1209,7 @@ class Window(QMainWindow):
     def fix(self, status):
         import subprocess
         subprocess.run(["pkexec", *status.fix_command])   # the system's own administrator prompt
-        tools.log_event("fix", f"Fixed: {status.name}")
+        tools.log_event("fix", tr("Fixed: {status_name}", status_name=tr(status.name)))
         self.refresh_status()
 
     # ============================================================ web protection
@@ -1189,12 +1222,12 @@ class Window(QMainWindow):
         self.web_updated.setObjectName("Muted")
         self.web_updated.setWordWrap(True)  # long messages wrap instead of making the window wider than the screen
         top.addWidget(self.web_updated, 1)
-        again = QPushButton("Refresh")
+        again = QPushButton(tr("Refresh"))
         again.clicked.connect(self.refresh_web)
         top.addWidget(again)
-        rep = QPushButton("Open full report and switches")
+        rep = QPushButton(tr("Open full report and switches"))
         rep.setObjectName("Primary")
-        rep.setToolTip("Opens the Future Shield report in Future Browser, where you can turn each kind of blocking on or off.")
+        rep.setToolTip(tr("Opens the Future Shield report in Future Browser, where you can turn each kind of blocking on or off."))
         rep.clicked.connect(self.open_web_report)
         top.addWidget(rep)
         v.addLayout(top)
@@ -1211,7 +1244,7 @@ class Window(QMainWindow):
             n = QLabel("–")
             n.setObjectName("H1")
             n.setAlignment(Qt.AlignCenter)
-            t = QLabel(name)
+            t = QLabel(tr(name))
             t.setAlignment(Qt.AlignCenter)
             t.setStyleSheet("font-weight: 600;")
             today = QLabel("")
@@ -1233,7 +1266,7 @@ class Window(QMainWindow):
         mid = QHBoxLayout()
         mid.setSpacing(14)
         left = QVBoxLayout()
-        h = QLabel("Companies that tried to track you")
+        h = QLabel(tr("Companies that tried to track you"))
         h.setObjectName("H2")
         left.addWidget(h)
         self.web_companies = table(["Company", "Blocked"])
@@ -1241,7 +1274,7 @@ class Window(QMainWindow):
         left.addWidget(self.web_companies, 1)
         mid.addLayout(left, 1)
         right = QVBoxLayout()
-        h = QLabel("Sites where blocking is off")
+        h = QLabel(tr("Sites where blocking is off"))
         h.setObjectName("H2")
         right.addWidget(h)
         self.web_allowed = QListWidget()
@@ -1249,7 +1282,7 @@ class Window(QMainWindow):
         mid.addLayout(right, 1)
         v.addLayout(mid, 1)
 
-        h = QLabel("Downloads checked")
+        h = QLabel(tr("Downloads checked"))
         h.setObjectName("H2")
         v.addWidget(h)
         self.web_downloads = table(["When", "File", "From", "Result"])
@@ -1274,12 +1307,12 @@ class Window(QMainWindow):
                 raise ValueError
         except FileNotFoundError:
             d = None
-            self.web_updated.setText("Future Browser hasn't sent a report yet. Open Future Browser and browse for a "
+            self.web_updated.setText(tr("Future Browser hasn't sent a report yet. Open Future Browser and browse for a "
                                      "while; the numbers appear here within the hour, or straight away when you "
-                                     "open the full report.")
+                                     "open the full report."))
         except (OSError, ValueError):
             d = None
-            self.web_updated.setText("The browser report couldn't be read. It will be written again soon.")
+            self.web_updated.setText(tr("The browser report couldn't be read. It will be written again soon."))
         d = d or {}
 
         def num(x):
@@ -1298,20 +1331,20 @@ class Window(QMainWindow):
                     when = human_time(datetime.fromisoformat(upd.replace("Z", "+00:00")).timestamp())
                 except ValueError:
                     when = upd
-            self.web_updated.setText(f"Last 30 days. Report updated {when}." if when else "Last 30 days.")
+            self.web_updated.setText(tr("Last 30 days. Report updated {when}.", when=when) if when else tr("Last 30 days."))
         blocked = d.get("blocked") if isinstance(d.get("blocked"), dict) else {}
         today = d.get("today") if isinstance(d.get("today"), dict) else {}
         for key, (n, t) in self.web_tiles.items():
             n.setText(f"{num(blocked.get(key)):,}" if d else "–")
             tk = "protect" if key == "dangerous" else key
-            t.setText(f"{num(today.get(tk)):,} today" if d else "")
+            t.setText(tr("{num_today_get_tk:,} today", num_today_get_tk=num(today.get(tk))) if d else "")
 
         names = {"ads": "Adverts", "trackers": "Trackers", "social": "Social widgets", "protect": "Dangerous sites",
                  "dangerous": "Dangerous sites"}
         off = [names.get(str(c), str(c)) for c in (d.get("categories_off") or []) if isinstance(c, str)]
         if off:
-            self.web_off.setText("Blocking is turned off for: " + ", ".join(off) +
-                                 ". Turn it back on in the full report, under “What to block”.")
+            self.web_off.setText(tr("Blocking is turned off for: ") + ", ".join(off) +
+                                 tr(". Turn it back on in the full report, under “What to block”."))
             self.web_off.show()
         else:
             self.web_off.hide()
@@ -1356,7 +1389,7 @@ class Window(QMainWindow):
                 subprocess.Popen([path, url], start_new_session=True,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return
-        QMessageBox.information(self, "Future Shield", "Future Browser isn't installed, so the report can't be opened.")
+        QMessageBox.information(self, tr("Future Shield"), tr("Future Browser isn't installed, so the report can't be opened."))
 
     # ============================================================ history
     def _history_page(self) -> QWidget:
@@ -1379,24 +1412,25 @@ class Window(QMainWindow):
     def _settings_page(self) -> QWidget:
         w, v = page("Settings")
         s = self.settings
-        self.sched_box = QCheckBox("Scan my PC automatically")
+        self.sched_box = QCheckBox(tr("Scan my PC automatically"))
         self.sched_box.setChecked(s["scheduled_scan"])
         self.sched_freq = QComboBox()
-        self.sched_freq.addItems(["daily", "weekly", "monthly"])
-        self.sched_freq.setCurrentText(s["schedule"])
+        for key, words in (("daily", tr("daily")), ("weekly", tr("weekly")), ("monthly", tr("monthly"))):
+            self.sched_freq.addItem(words, key)
+        self.sched_freq.setCurrentIndex(max(0, self.sched_freq.findData(s["schedule"])))
         row = QHBoxLayout()
         row.addWidget(self.sched_box)
         row.addWidget(self.sched_freq)
         row.addStretch(1)
         v.addLayout(row)
-        hint = QLabel("A quick scan runs in the background at low priority. You get a notification if it finds anything.")
+        hint = QLabel(tr("A quick scan runs in the background at low priority. You get a notification if it finds anything."))
         hint.setObjectName("Muted")
         v.addWidget(hint)
         v.addSpacing(10)
-        ex_t = QLabel("Exclusions")
+        ex_t = QLabel(tr("Exclusions"))
         ex_t.setObjectName("H2")
         v.addWidget(ex_t)
-        ex_h = QLabel("Folders and files that are never scanned. Only add places you trust.")
+        ex_h = QLabel(tr("Folders and files that are never scanned. Only add places you trust."))
         ex_h.setObjectName("Muted")
         v.addWidget(ex_h)
         self.ex_list = QListWidget()
@@ -1404,9 +1438,9 @@ class Window(QMainWindow):
         self.ex_list.setMaximumHeight(140)
         v.addWidget(self.ex_list)
         exr = QHBoxLayout()
-        add = QPushButton("Add folder…")
+        add = QPushButton(tr("Add folder…"))
         add.clicked.connect(self._add_exclusion)
-        rem = QPushButton("Remove")
+        rem = QPushButton(tr("Remove"))
         rem.clicked.connect(lambda: [self.ex_list.takeItem(self.ex_list.row(i)) for i in self.ex_list.selectedItems()])
         exr.addWidget(add)
         exr.addWidget(rem)
@@ -1417,13 +1451,13 @@ class Window(QMainWindow):
         self.allowed_label.setObjectName("Muted")
         al = QHBoxLayout()
         al.addWidget(self.allowed_label, 1)
-        clear = QPushButton("Forget allowed files")
+        clear = QPushButton(tr("Forget allowed files"))
         clear.clicked.connect(self._clear_allowed)
         al.addWidget(clear)
         v.addLayout(al)
         self._update_allowed_label()
         v.addStretch(1)
-        save = QPushButton("Save settings")
+        save = QPushButton(tr("Save settings"))
         save.setObjectName("Primary")
         save.clicked.connect(self.save_settings)
         v.addWidget(save, 0, Qt.AlignRight)
@@ -1431,10 +1465,10 @@ class Window(QMainWindow):
 
     def _update_allowed_label(self):
         n = len(self.settings["allowed_hashes"])
-        self.allowed_label.setText(f"{n} file{'s' if n != 1 else ''} marked as allowed (not reported by scans).")
+        self.allowed_label.setText(tr("{n} file{s_if_n_1_else} marked as allowed (not reported by scans).", n=n, s_if_n_1_else='s' if n != 1 else ''))
 
     def _add_exclusion(self):
-        d = QFileDialog.getExistingDirectory(self, "Never scan this folder", str(Path.home()))
+        d = QFileDialog.getExistingDirectory(self, tr("Never scan this folder"), str(Path.home()))
         if d:
             self.ex_list.addItem(d)
 
@@ -1446,16 +1480,16 @@ class Window(QMainWindow):
     def save_settings(self):
         s = self.settings
         s["scheduled_scan"] = self.sched_box.isChecked()
-        s["schedule"] = self.sched_freq.currentText()
+        s["schedule"] = self.sched_freq.currentData()
         s["exclusions"] = [self.ex_list.item(i).text() for i in range(self.ex_list.count())]
         tools.save_settings(s)
         try:
             tools.apply_schedule(s["scheduled_scan"], s["schedule"])
         except OSError as exc:
-            QMessageBox.warning(self, "Settings", f"Saved, but the schedule could not be set: {exc}")
+            QMessageBox.warning(self, tr("Settings"), tr("Saved, but the schedule could not be set: {exc}", exc=exc))
             return
-        tools.log_event("settings", "Settings changed")
-        QMessageBox.information(self, "Settings", "Saved.")
+        tools.log_event("settings", tr("Settings changed"))
+        QMessageBox.information(self, tr("Settings"), tr("Saved."))
 
 
 # ------------------------------------------------------------------ headless scheduled scan
@@ -1465,15 +1499,18 @@ def scheduled_scan() -> int:
     try:
         r = job.run()
     except RuntimeError as exc:
-        tools.log_event("scan", f"Scheduled scan could not run: {exc}", scan="scheduled", threats=0, cancelled=True)
+        tools.log_event("scan", tr("Scheduled scan could not run: {exc}", exc=exc), scan="scheduled", threats=0, cancelled=True)
         return 1
     n = len(r.threats)
-    tools.log_event("scan", f"Scheduled quick scan: {n} threat(s) in {r.files_scanned:,} files", scan="quick",
+    tools.log_event("scan", tr("Scheduled quick scan: {n} threat(s) in {r_files_scanned:,} files", n=n, r_files_scanned=r.files_scanned)
+                    + (f", {too_big_text(len(r.too_big), len(r.partly))}" if r.too_big or r.partly else ""), scan="quick",
                     threats=n, unresolved=n, files=r.files_scanned, cancelled=False,
+                    too_big=len(r.too_big), too_big_files=r.too_big[:50],
+                    partly=len(r.partly), partly_files=r.partly[:50],
                     found=[{"path": t.path, "name": t.name} for t in r.threats[:50]])
     if n:
-        tools.notify("Future Shield found threats",
-                     f"{n} threat{'s' if n != 1 else ''} found. Open Future Shield to move them to the Vault.", urgent=True)
+        tools.notify(tr("Future Shield found threats"),
+                     tr("{n} threat{s_if_n_1_else} found. Open Future Shield to move them to the Vault.", n=n, s_if_n_1_else='s' if n != 1 else ''), urgent=True)
     return 0
 
 
@@ -1489,6 +1526,11 @@ def main(argv: list[str] | None = None) -> int:
     app.setDesktopFileName("future-shield")
     w = Window(start_scan=a.scan)
     w.show()
+    try:                                    # the frosted side bar of Future Glass, in Shield's own dark style
+        from future_welcome import theme
+        theme.watch_frost(app, True)
+    except Exception:  # noqa: BLE001 - only decoration
+        pass
     return app.exec()
 
 

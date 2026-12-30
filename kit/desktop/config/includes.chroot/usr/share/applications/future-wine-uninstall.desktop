@@ -3,6 +3,6 @@ Type=Application
 Name=Uninstall Windows Programs
 Comment=Remove Windows programs installed with Wine
 Exec=wine uninstaller
-Icon=wine-uninstaller
+Icon=future-wine-uninstall
 Categories=System;
 Keywords=wine;windows;uninstall;

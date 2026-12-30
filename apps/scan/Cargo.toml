@@ -1,0 +1,17 @@
+[package]
+name = "future-shield-scan"
+version = "0.1.1"
+edition = "2021"
+rust-version = "1.85"
+license = "GPL-3.0-or-later"
+description = "Hands files the calling user can read to the virus scanner, and nothing else"
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+lto = true
+strip = true
+panic = "abort"
+opt-level = "s"
+overflow-checks = true

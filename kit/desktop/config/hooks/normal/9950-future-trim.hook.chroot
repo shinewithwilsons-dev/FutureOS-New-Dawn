@@ -1,0 +1,69 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.6.8: takes out what nothing uses. Runs last, after every app is installed. No app, driver or feature goes.
+set -e
+A=/opt/future-apps/venv/lib/python3.13/site-packages
+P=/opt/future-pilot/venv/lib/python3.13/site-packages
+size() { du -xsm /opt /usr /var | awk '{s+=$1} END{print s}'; }
+before=$(size)
+# 0. Who wrote the Python libraries beside our apps, and under which licence: from what each one says itself
+for x in "apps office Future apps" "pilot orb Ultron"; do
+  set -- $x; v=$1; d=/usr/share/doc/future-$2; shift 2; mkdir -p "$d"
+  /opt/future-$v/venv/bin/python /opt/future-lang/list_libraries.py "$*" > "$d/THIRD-PARTY-LICENSES"
+done
+grep -q '^openpyxl' /usr/share/doc/future-office/THIRD-PARTY-LICENSES && grep -q '^python-pptx' /usr/share/doc/future-office/THIRD-PARTY-LICENSES
+# 1. The Qt toolkit was there twice: one copy for Ultron, one for the other apps. If they are the same, Ultron uses the
+#    apps' copy, so a running Ultron and an open app also share it in memory.
+for d in PySide6 shiboken6; do
+  [ -L "$P/$d" ] && continue
+  if diff -rq --exclude=__pycache__ "$A/$d" "$P/$d" >/dev/null; then rm -rf "$P/$d"; ln -s "$A/$d" "$P/$d"
+  else echo "9950: $d differs between the two places, both kept" >&2; fi
+done
+# 2. Qt's tools for programmers (form designer, translation tools, code generators). The apps use the libraries only.
+for t in assistant designer linguist lupdate lrelease qmlls qmlformat qmllint balsam balsamui qsb svgtoqml typesystems include scripts; do rm -rf "$A/PySide6/$t"; done
+find "$A/PySide6" "$A/shiboken6" -name '*.pyi' -delete
+rm -f /opt/future-apps/venv/bin/pyside6-* /opt/future-pilot/venv/bin/pyside6-*
+# 3. The makers' own test folders inside Python libraries, and what installing our apps left behind.
+find "$A" "$P" -xdev -type d -name tests -prune -exec rm -rf {} +
+rm -rf /opt/future-*/build /opt/future-*/*.egg-info /opt/future-*/tests
+# 4. Leftovers: a copy of the installer's menu entry, and lists that apt makes again by itself.
+rm -f /usr/share/applications/calamares.desktop.orig /var/cache/apt/pkgcache.bin /var/cache/apt/srcpkgcache.bin /var/cache/debconf/*-old
+# 5. What building the image left in root's folder: download caches, and a private key for the AI service that would have
+#    been the same on every PC. The service makes its own key at its first start.
+rm -rf /root/.ollama /root/.cache/pip /root/.wget-hsts
+rm -f /etc/pip.conf   # the build's own download settings (0060)
+# 6. John asked for LibreOffice to go (0.7.1). Nothing may bring it back.
+if dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' 2>/dev/null | grep -E '^i. +(libreoffice|ure$|uno-libs|libuno|python3-uno)' >&2; then
+  echo "9950: LibreOffice is in the image again (see the packages above)" >&2; exit 1
+fi
+# checks: every app still loads its parts
+for v in apps pilot; do
+  QT_QPA_PLATFORM=offscreen HOME=/tmp /opt/future-$v/venv/bin/python - <<'PY'
+from PySide6 import QtCore, QtGui, QtWidgets, QtNetwork, QtSvg
+app = QtWidgets.QApplication([])
+PY
+done
+QT_QPA_PLATFORM=offscreen HOME=/tmp /opt/future-apps/venv/bin/python - <<'PY'
+import importlib, pkgutil
+import numpy, scipy, scipy.signal, cv2, pymupdf, lxml, PIL.Image, onnxruntime  # noqa: F401
+for p in ("future_archive", "future_shield", "future_office", "future_studio", "future_welcome", "future_control", "future_link", "future_music", "future_orb"):
+    for m in pkgutil.walk_packages(importlib.import_module(p).__path__, p + "."):
+        if not m.name.endswith("__main__"):
+            importlib.import_module(m.name)
+PY
+QT_QPA_PLATFORM=offscreen HOME=/tmp /opt/future-pilot/venv/bin/python - <<'PY'
+import importlib, pkgutil
+import sherpa_onnx, numpy  # noqa: F401
+for p in ("future_pilot", "future_orb", "future_shield", "future_welcome", "future_chat"):
+    for m in pkgutil.walk_packages(importlib.import_module(p).__path__, p + "."):
+        if not m.name.endswith("__main__"):
+            importlib.import_module(m.name)
+PY
+echo "9950: $((before - $(size))) MB of unused files taken out"
+
+# Every part the bottom bar draws with must be there, or the bar would be missing at the first start.
+for m in $(cat $(find /usr/share/plasma/plasmoids/org.futureos.apps -name '*.qml') | sed -n 's/^import \([A-Za-z][A-Za-z.]*\).*/\1/p' | sort -u); do
+  case "$m" in org.kde.plasma.configuration|org.kde.plasma.plasmoid) continue ;; esac        # made inside Plasma itself, no folder
+  [ -d "/usr/lib/x86_64-linux-gnu/qt6/qml/$(echo "$m" | tr . /)" ] || { echo "future-os: the bar needs $m, which is not installed"; exit 1; }
+done
+echo "future-os: every part of the bottom bar is there"

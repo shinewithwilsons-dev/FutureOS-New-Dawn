@@ -1,4 +1,5 @@
-"""Future OS Plymouth theme images (sunrise mark, wordmark, progress bar, password box)."""
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+"""FutureOS New Dawn Plymouth theme images (sunrise mark, wordmark, progress bar, password box)."""
 import sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 out = sys.argv[1]
@@ -30,7 +31,7 @@ def bar(w, h, colour, name):
     ImageDraw.Draw(img).rounded_rectangle([0, 0, w - 1, h - 1], radius=h // 2, fill=colour); img.save(f"{out}/{name}")
 
 mark(70, "logo.png")
-text("Future OS", 46, B, (240, 244, 255, 255), "wordmark.png")
+text("FutureOS New Dawn", 46, B, (240, 244, 255, 255), "wordmark.png")
 bar(260, 6, (255, 255, 255, 40), "progress_bg.png")
 bar(260, 6, ACCENT + (255,), "progress.png")
 img = Image.new("RGBA", (340, 46), (0, 0, 0, 0))

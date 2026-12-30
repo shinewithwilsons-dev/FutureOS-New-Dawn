@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Cut project model, media probing and the ffmpeg export engine.
 
 A project (.mycut) is a small JSON file. Media is referenced by path (stored relative to the project when it
@@ -15,6 +16,7 @@ import tempfile
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from future_lang import tr
 
 MIMETYPE = "application/x-future-mycut"
 FORMAT = 1
@@ -76,7 +78,7 @@ _probe_cache: dict[tuple[str, float], MediaInfo] = {}
 def probe(path: str | Path) -> MediaInfo:
     p = Path(path).resolve()
     if not p.is_file():
-        raise CutError(f"{p.name} was not found")
+        raise CutError(tr("{name} was not found", name=p.name))
     key = (str(p), p.stat().st_mtime)
     if key in _probe_cache:
         return _probe_cache[key]
@@ -86,13 +88,13 @@ def probe(path: str | Path) -> MediaInfo:
                               "--", str(p)], capture_output=True, text=True, timeout=30)
         data = json.loads(out.stdout or "{}")
     except (subprocess.SubprocessError, json.JSONDecodeError) as exc:
-        raise CutError(f"Could not read {p.name}: {exc}") from exc
+        raise CutError(tr("Could not read {name}: {exc}", name=p.name, exc=exc)) from exc
     streams = data.get("streams", [])
     v = next((s for s in streams if s.get("codec_type") == "video" and
               not s.get("disposition", {}).get("attached_pic")), None)
     a = next((s for s in streams if s.get("codec_type") == "audio"), None)
     if v is None and a is None:
-        raise CutError(f"{p.name} has no picture or sound that Future Cut can use")
+        raise CutError(tr("{name} has no picture or sound that Future Cut can use", name=p.name))
     try:
         dur = float(data.get("format", {}).get("duration") or (v or a).get("duration") or 0)
     except ValueError:
@@ -110,7 +112,7 @@ def probe(path: str | Path) -> MediaInfo:
         info = MediaInfo(str(p), "video", dur, int(v.get("width", 0)), int(v.get("height", 0)), fps or 30.0,
                          a is not None)
     if info.kind != "image" and info.duration <= 0:
-        raise CutError(f"{p.name} has no length")
+        raise CutError(tr("{name} has no length", name=p.name))
     _probe_cache[key] = info
     return info
 
@@ -298,9 +300,9 @@ class Project:
     @classmethod
     def from_dict(cls, d: dict, base: Path | None = None) -> "Project":
         if d.get("mimetype") != MIMETYPE:
-            raise CutError("This is not a Future Cut project")
+            raise CutError(tr("This is not a Future Cut project"))
         if int(d.get("format", 1)) > FORMAT:
-            raise CutError("This project was made by a newer Future Cut")
+            raise CutError(tr("This project was made by a newer Future Cut"))
 
         def absp(p: str) -> str:
             if not p:
@@ -327,13 +329,13 @@ class Project:
     def load(cls, path: str | Path) -> "Project":
         p = Path(path)
         if p.stat().st_size > MAX_PROJECT_BYTES:
-            raise CutError("The project file is too large")
+            raise CutError(tr("The project file is too large"))
         try:
             d = json.loads(p.read_text(encoding="utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise CutError(f"Could not read the project: {exc}") from exc
+            raise CutError(tr("Could not read the project: {exc}", exc=exc)) from exc
         if not isinstance(d, dict):
-            raise CutError("This is not a Future Cut project")
+            raise CutError(tr("This is not a Future Cut project"))
         return cls.from_dict(d, p.parent)
 
     def missing_media(self) -> list[str]:
@@ -443,7 +445,7 @@ def export(prj: Project, out: str, fmt: str = "MP4 (H.264 + AAC)", quality: str 
                     pass
         err = proc.stderr.read() if proc.stderr else ""
         if proc.wait() != 0:
-            raise CutError("Export failed:\n" + "\n".join(err.strip().splitlines()[-8:]))
+            raise CutError(tr("Export failed:\n") + "\n".join(err.strip().splitlines()[-8:]))
 
 
 def frame_png(path: str, t: float, width: int) -> bytes:

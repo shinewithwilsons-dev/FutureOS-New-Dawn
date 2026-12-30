@@ -1,0 +1,15 @@
+FutureOS New Dawn
+© 2026 Toparma Ltd. Designed by Toparma Ltd.
+
+This covers what we made ourselves:
+  - the Future apps (Welcome, Control Centre, Office, Data, Calculator, Studio, Music, Shield, Archive, Copy, Fan, Link, Pilot),
+    Ultron Chat and the Future Orb
+  - their icons, the wallpapers, the Future Glass look (colours, window frames, panel, login and boot screens), the installer's look
+  - the tools and settings that build the system
+Pictures and other files that have no room for a line of their own are covered by this one.
+
+Except where a file names another licence itself, it is free software under the GNU General Public License, version 3. Its text is unchanged and is in
+/usr/share/common-licenses/GPL-3.
+
+It is built on Debian, KDE Plasma and many other projects. Those parts belong to their own authors. Their notices are
+unchanged, in /usr/share/doc/<package>/copyright and in the THIRD-PARTY-LICENSES files beside this folder.

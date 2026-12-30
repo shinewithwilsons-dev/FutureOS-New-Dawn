@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future PDF: read, mark up, sign, fill in and rearrange PDF files."""
 from __future__ import annotations
 
@@ -19,6 +20,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QColorDialog, QComboBox,
                                QSplitter, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
 from . import pdfcore as P
+from .choice import Choice
+from future_lang import tr
 
 APP = "Future PDF"
 ACCENT = "#f26b3a"
@@ -86,7 +89,7 @@ class MarkItem(QGraphicsRectItem):
         elif k == "redact":
             self.setBrush(QColor(mark.colour or "#000000"))
             self.setPen(QPen(QColor("#e53935"), 1.0, Qt.DashLine))
-            self.setToolTip("Redacted: everything under this box is removed when you save")
+            self.setToolTip(tr("Redacted: everything under this box is removed when you save"))
         elif k == "note":
             self.setBrush(QColor(mark.colour))
             self.setPen(QPen(QColor("#5d4b00"), 0.8))
@@ -391,27 +394,27 @@ def typed_signature(name: str) -> QImage:
 class SignDialog(QDialog):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Your signature")
+        self.setWindowTitle(tr("Your signature"))
         v = QVBoxLayout(self)
         tabs = QTabWidget()
         draw = QWidget()
         dv = QVBoxLayout(draw)
         self.pad = SignaturePad()
-        dv.addWidget(QLabel("Sign with your mouse, touchpad or pen:"))
+        dv.addWidget(QLabel(tr("Sign with your mouse, touchpad or pen:")))
         dv.addWidget(self.pad)
-        clear = QPushButton("Clear")
+        clear = QPushButton(tr("Clear"))
         clear.clicked.connect(self.pad.clear)
         dv.addWidget(clear, 0, Qt.AlignLeft)
         typed = QWidget()
         tv = QFormLayout(typed)
         self.name = QLineEdit()
-        self.name.setPlaceholderText("Your full name")
-        tv.addRow("Name", self.name)
-        tabs.addTab(draw, "Draw")
-        tabs.addTab(typed, "Type")
+        self.name.setPlaceholderText(tr("Your full name"))
+        tv.addRow(tr("Name"), self.name)
+        tabs.addTab(draw, tr("Draw"))
+        tabs.addTab(typed, tr("Type"))
         self.tabs = tabs
         v.addWidget(tabs)
-        note = QLabel("This adds a picture of your signature. It is not a certified digital signature.")
+        note = QLabel(tr("This adds a picture of your signature. It is not a certified digital signature."))
         note.setWordWrap(True)
         note.setStyleSheet("color:#aaa;")
         v.addWidget(note)
@@ -430,11 +433,11 @@ class TextDialog(QDialog):
     def __init__(self, parent, title: str, text: str = "", size: float = 12, colour: str = "#000000",
                  font: str = "Sans", show_style: bool = True) -> None:
         super().__init__(parent)
-        self.setWindowTitle(title)
+        self.setWindowTitle(tr(title))
         f = QFormLayout(self)
         self.text = QPlainTextEdit(text)
         self.text.setMinimumSize(360, 110)
-        f.addRow("Text", self.text)
+        f.addRow(tr("Text"), self.text)
         self.font = QComboBox()
         self.font.addItems(list(P.FONTS))
         self.font.setCurrentText(font)
@@ -446,9 +449,9 @@ class TextDialog(QDialog):
         self.col_btn.clicked.connect(self.pick)
         self._show_col()
         if show_style:
-            f.addRow("Font", self.font)
-            f.addRow("Size", self.size)
-            f.addRow("Colour", self.col_btn)
+            f.addRow(tr("Font"), self.font)
+            f.addRow(tr("Size"), self.size)
+            f.addRow(tr("Colour"), self.col_btn)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
@@ -468,7 +471,7 @@ class TextDialog(QDialog):
 class FormDialog(QDialog):
     def __init__(self, parent, fields: list[P.FormField]) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Fill in form")
+        self.setWindowTitle(tr("Fill in form"))
         v = QVBoxLayout(self)
         form = QFormLayout()
         self.widgets = {}
@@ -488,9 +491,9 @@ class FormDialog(QDialog):
             self.widgets[fld.name] = w
             form.addRow(fld.name, w)
         if not self.widgets:
-            form.addRow(QLabel("This PDF has no fields to fill in."))
+            form.addRow(QLabel(tr("This PDF has no fields to fill in.")))
         v.addLayout(form)
-        self.flatten = QCheckBox("Lock the answers in (flatten), so they can't be changed")
+        self.flatten = QCheckBox(tr("Lock the answers in (flatten), so they can't be changed"))
         v.addWidget(self.flatten)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
@@ -512,18 +515,18 @@ class FormDialog(QDialog):
 class RedactDialog(QDialog):
     def __init__(self, parent) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Redact")
+        self.setWindowTitle(tr("Redact"))
         f = QFormLayout(self)
-        info = QLabel("Everything under the box (words, pictures) is removed from the file when you save, "
-                      "so it can't be copied, searched or uncovered.")
+        info = QLabel(tr("Everything under the box (words, pictures) is removed from the file when you save, "
+                      "so it can't be copied, searched or uncovered."))
         info.setWordWrap(True)
         f.addRow(info)
-        self.colour = QComboBox()
+        self.colour = Choice()
         self.colour.addItems(["Black box", "White box"])
-        f.addRow("Box", self.colour)
+        f.addRow(tr("Box"), self.colour)
         self.text = QLineEdit()
-        self.text.setPlaceholderText("Optional, e.g. REDACTED or new words")
-        f.addRow("Write on it", self.text)
+        self.text.setPlaceholderText(tr("Optional, e.g. REDACTED or new words"))
+        f.addRow(tr("Write on it"), self.text)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
@@ -536,20 +539,20 @@ class RedactDialog(QDialog):
 class ProtectDialog(QDialog):
     def __init__(self, parent) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Protect with a password")
+        self.setWindowTitle(tr("Protect with a password"))
         f = QFormLayout(self)
         self.pw = QLineEdit()
         self.pw.setEchoMode(QLineEdit.Password)
         self.pw2 = QLineEdit()
         self.pw2.setEchoMode(QLineEdit.Password)
-        self.print_ok = QCheckBox("Allow printing")
+        self.print_ok = QCheckBox(tr("Allow printing"))
         self.print_ok.setChecked(True)
-        self.copy_ok = QCheckBox("Allow copying text")
-        f.addRow("Password", self.pw)
-        f.addRow("Again", self.pw2)
+        self.copy_ok = QCheckBox(tr("Allow copying text"))
+        f.addRow(tr("Password"), self.pw)
+        f.addRow(tr("Again"), self.pw2)
         f.addRow(self.print_ok)
         f.addRow(self.copy_ok)
-        f.addRow(QLabel("Uses AES-256. If the password is lost, the file can't be opened."))
+        f.addRow(QLabel(tr("Uses AES-256. If the password is lost, the file can't be opened.")))
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.check)
         bb.rejected.connect(self.reject)
@@ -557,9 +560,9 @@ class ProtectDialog(QDialog):
 
     def check(self) -> None:
         if self.pw.text() != self.pw2.text():
-            QMessageBox.warning(self, APP, "The two passwords are different.")
+            QMessageBox.warning(self, APP, tr("The two passwords are different."))
         elif len(self.pw.text()) < 4:
-            QMessageBox.warning(self, APP, "Use at least 4 characters.")
+            QMessageBox.warning(self, APP, tr("Use at least 4 characters."))
         else:
             self.accept()
 
@@ -592,7 +595,7 @@ class PdfWindow(QMainWindow):
     # ---- UI ----
     def _build(self) -> None:
         mb = self.menuBar()
-        fm = mb.addMenu("&File")
+        fm = mb.addMenu(tr("&File"))
         self._act(fm, "Open…", self.open_dialog, QKeySequence.Open)
         self._act(fm, "Save", self.save, QKeySequence.Save)
         self._act(fm, "Save as…", self.save_as, QKeySequence.SaveAs)
@@ -604,11 +607,11 @@ class PdfWindow(QMainWindow):
         fm.addSeparator()
         self._act(fm, "Document details…", self.details)
         self._act(fm, "Close", self.close, QKeySequence.Close)
-        em = mb.addMenu("&Edit")
+        em = mb.addMenu(tr("&Edit"))
         self._act(em, "Undo", self.undo, QKeySequence.Undo)
         self._act(em, "Delete selected mark", self.delete_selected, QKeySequence.Delete)
         self._act(em, "Find…", lambda: self.find_box.setFocus(), QKeySequence.Find)
-        pm = mb.addMenu("&Pages")
+        pm = mb.addMenu(tr("&Pages"))
         self._act(pm, "Rotate right", lambda: self.rotate(90), "Ctrl+R")
         self._act(pm, "Rotate left", lambda: self.rotate(-90), "Ctrl+Shift+R")
         self._act(pm, "Move up", lambda: self.move_page(-1))
@@ -617,13 +620,13 @@ class PdfWindow(QMainWindow):
         pm.addSeparator()
         self._act(pm, "Extract pages…", self.extract_pages)
         self._act(pm, "Split into files…", self.split_file)
-        tm = mb.addMenu("&Tools")
+        tm = mb.addMenu(tr("&Tools"))
         self._act(tm, "Fill in form…", self.fill_form)
         self._act(tm, "Make scanned pages searchable (OCR)…", self.run_ocr)
         self._act(tm, "Protect with password…", self.protect)
         self._act(tm, "Remove password…", self.remove_password)
         self._act(tm, "Make file smaller…", self.make_smaller)
-        vm = mb.addMenu("&View")
+        vm = mb.addMenu(tr("&View"))
         self._act(vm, "Zoom in", lambda: self.zoom_by(1.2), QKeySequence.ZoomIn)
         self._act(vm, "Zoom out", lambda: self.zoom_by(1 / 1.2), QKeySequence.ZoomOut)
         self._act(vm, "Fit width", self.fit, "Ctrl+0")
@@ -635,15 +638,15 @@ class PdfWindow(QMainWindow):
         group = QActionGroup(self)
         self.tool_actions = {}
         for key, label, tip in TOOLS:
-            a = QAction(label, self, checkable=True)
-            a.setToolTip(tip)
+            a = QAction(tr(label), self, checkable=True)
+            a.setToolTip(tr(tip))
             a.triggered.connect(lambda _=False, k=key: self.set_tool(k))
             group.addAction(a)
             tb.addAction(a)
             self.tool_actions[key] = a
         self.tool_actions["select"].setChecked(True)
         tb.addSeparator()
-        self.col_btn = QPushButton("Colour")
+        self.col_btn = QPushButton(tr("Colour"))
         self.col_btn.clicked.connect(self.pick_colour)
         tb.addWidget(self.col_btn)
         self.ink_size = QDoubleSpinBox()
@@ -653,7 +656,7 @@ class PdfWindow(QMainWindow):
         self.ink_size.setSuffix(" pt")
         tb.addWidget(self.ink_size)
         tb.addSeparator()
-        save = QPushButton("Save")
+        save = QPushButton(tr("Save"))
         save.setObjectName("primary")
         save.clicked.connect(self.save)
         tb.addWidget(save)
@@ -664,7 +667,7 @@ class PdfWindow(QMainWindow):
         sv = QVBoxLayout(side)
         sv.setContentsMargins(6, 6, 6, 6)
         self.find_box = QLineEdit()
-        self.find_box.setPlaceholderText("Find in document (Ctrl+F)")
+        self.find_box.setPlaceholderText(tr("Find in document (Ctrl+F)"))
         self.find_box.returnPressed.connect(self.find)
         sv.addWidget(self.find_box)
         self.results = QListWidget()
@@ -686,8 +689,8 @@ class PdfWindow(QMainWindow):
         row = QHBoxLayout()
         for label, tip, fn in (("⟳", "Rotate right", lambda: self.rotate(90)), ("↑", "Move up", lambda: self.move_page(-1)),
                                ("↓", "Move down", lambda: self.move_page(1)), ("🗑", "Delete page", self.delete_pages)):
-            b = QPushButton(label)
-            b.setToolTip(tip)
+            b = QPushButton(tr(label))
+            b.setToolTip(tr(tip))
             b.clicked.connect(fn)
             row.addWidget(b)
         sv.addLayout(row)
@@ -709,7 +712,7 @@ class PdfWindow(QMainWindow):
         self.set_tool("select")
 
     def _act(self, menu, text, fn, key=None) -> QAction:
-        a = menu.addAction(text)
+        a = menu.addAction(tr(text))
         a.triggered.connect(lambda *_: fn())
         if key:
             a.setShortcut(QKeySequence(key))
@@ -749,7 +752,7 @@ class PdfWindow(QMainWindow):
 
     def update_status(self) -> None:
         n = self.doc.pageCount() if self.work else 0
-        self.page_lab.setText(f"  Page {self.view.current_page() + 1} of {n}  " if n else "")
+        self.page_lab.setText(tr("  Page {x} of {n}  ", x=self.view.current_page() + 1, n=n) if n else "")
         self.zoom_lab.setText(f"  {round(self.view.zoom * 100)} %  ")
         name = self.path.name if self.path else APP
         self.setWindowTitle(f"{name}{' *' if self.modified else ''} - {APP}" if self.path else APP)
@@ -765,7 +768,7 @@ class PdfWindow(QMainWindow):
     def set_tool(self, key: str) -> None:
         self.tool = key
         self.tool_actions[key].setChecked(True)
-        self.hint.setText("  " + next(t[2] for t in TOOLS if t[0] == key))
+        self.hint.setText("  " + tr(next(t[2] for t in TOOLS if t[0] == key)))
         self.view.setDragMode(QGraphicsView.RubberBandDrag if key == "select" else QGraphicsView.NoDrag)
         self.view.viewport().setCursor(Qt.ArrowCursor if key == "select" else
                                        Qt.IBeamCursor if key in ("text", "highlight", "edit") else Qt.CrossCursor)
@@ -775,11 +778,11 @@ class PdfWindow(QMainWindow):
             dlg = SignDialog(self)
             if dlg.exec() and (img := dlg.image()) is not None:
                 self.pending = ("sign", png_bytes(img), img.width() / img.height())
-                self.hint.setText("  Click where your signature goes")
+                self.hint.setText(tr("  Click where your signature goes"))
             else:
                 self.set_tool("select")
         elif key == "picture":
-            path, _ = QFileDialog.getOpenFileName(self, "Picture", str(Path.home() / "Pictures"),
+            path, _ = QFileDialog.getOpenFileName(self, tr("Picture"), str(Path.home() / "Pictures"),
                                                   "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)")
             img = QImage(path) if path else QImage()
             if img.isNull():
@@ -788,7 +791,7 @@ class PdfWindow(QMainWindow):
                 if img.width() > 2000:
                     img = img.scaledToWidth(2000, Qt.SmoothTransformation)
                 self.pending = ("picture", png_bytes(img), img.width() / img.height())
-                self.hint.setText("  Click where the picture goes")
+                self.hint.setText(tr("  Click where the picture goes"))
 
     def colour(self, kind: str) -> str:
         return self.colours.get(kind, "#000000")
@@ -804,7 +807,7 @@ class PdfWindow(QMainWindow):
     def open_dialog(self) -> None:
         if not self.ok_to_leave():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Open PDF", str(Path.home() / "Documents"), "PDF files (*.pdf)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open PDF"), str(Path.home() / "Documents"), "PDF files (*.pdf)")
         if path:
             self.open_file(path)
 
@@ -812,7 +815,7 @@ class PdfWindow(QMainWindow):
         path = Path(path)
         password = ""
         if P.needs_password(path):
-            password, ok = QInputDialog.getText(self, APP, f"{path.name} is protected. Password:", QLineEdit.Password)
+            password, ok = QInputDialog.getText(self, APP, tr("{name} is protected. Password:", name=path.name), QLineEdit.Password)
             if not ok:
                 return False
         try:
@@ -833,8 +836,7 @@ class PdfWindow(QMainWindow):
         self.fit()
         scanned = P.pages_without_text(self.work)
         if scanned:
-            self.statusBar().showMessage(f"{len(scanned)} page(s) look scanned. Tools > Make scanned pages searchable "
-                                         "lets you search, copy and edit their text.", 10000)
+            self.statusBar().showMessage(tr("{scanned} page(s) look scanned. Tools > Make scanned pages searchable lets you search, copy and edit their text.", scanned=len(scanned)), 10000)
         return True
 
     def _next_work(self) -> Path:
@@ -893,7 +895,7 @@ class PdfWindow(QMainWindow):
         if not self.work:
             return False
         start = str(self.path or Path.home() / "Documents" / "document.pdf")
-        path, _ = QFileDialog.getSaveFileName(self, "Save PDF", start, "PDF files (*.pdf)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save PDF"), start, "PDF files (*.pdf)")
         if not path:
             return False
         if not path.lower().endswith(".pdf"):
@@ -911,18 +913,18 @@ class PdfWindow(QMainWindow):
                 shutil.copyfile(self.work, tmp)
                 tmp.replace(target)
         except (P.PdfError, OSError) as e:
-            QMessageBox.warning(self, APP, f"Could not save: {e}")
+            QMessageBox.warning(self, APP, tr("Could not save: {x}", x=e))
             return False
         self.path = target
         self.modified = False
         self.reload(page)
-        self.statusBar().showMessage(f"Saved {target.name}", 4000)
+        self.statusBar().showMessage(tr("Saved {target_name}", target_name=target.name), 4000)
         return True
 
     def ok_to_leave(self) -> bool:
         if not (self.modified or self.marks):
             return True
-        r = QMessageBox.question(self, APP, "Save your changes first?",
+        r = QMessageBox.question(self, APP, tr("Save your changes first?"),
                                  QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
         if r == QMessageBox.Save:
             return self.save()
@@ -944,7 +946,7 @@ class PdfWindow(QMainWindow):
         files = [u.toLocalFile() for u in e.mimeData().urls() if u.toLocalFile().lower().endswith(".pdf")]
         if not files:
             return
-        if self.work and QMessageBox.question(self, APP, "Add these PDFs to the end of this one?") == QMessageBox.Yes:
+        if self.work and QMessageBox.question(self, APP, tr("Add these PDFs to the end of this one?")) == QMessageBox.Yes:
             self.step(lambda src, out: P.merge([src, *files], out))
         elif self.ok_to_leave():
             self.open_file(files[0])
@@ -980,7 +982,7 @@ class PdfWindow(QMainWindow):
             if dlg.exec():
                 self.add_mark(P.Mark("redact", page.index, rect, dlg.text.text().strip(), dlg.fill(),
                                      min(12.0, max(6.0, r.height() * 0.7))))
-                self.hint.setText("  Redacted areas are removed for good when you save. Undo (Ctrl+Z) to take one back.")
+                self.hint.setText(tr("  Redacted areas are removed for good when you save. Undo (Ctrl+Z) to take one back."))
 
     def place(self, tool: str, page: PageItem, at: QPointF) -> None:
         if tool == "edit":
@@ -1010,12 +1012,12 @@ class PdfWindow(QMainWindow):
             msg = "There is no text there."
             if page.index in P.pages_without_text(self.work):
                 msg += " This page looks scanned: use Tools > Make scanned pages searchable first."
-            self.statusBar().showMessage(msg, 6000)
+            self.statusBar().showMessage(tr(msg), 6000)
             return
         dlg = TextDialog(self, "Edit text", line["text"], line["size"], line["colour"], line["font"])
-        dlg.bold = QCheckBox("Bold")
+        dlg.bold = QCheckBox(tr("Bold"))
         dlg.bold.setChecked(line["bold"])
-        dlg.italic = QCheckBox("Italic")
+        dlg.italic = QCheckBox(tr("Italic"))
         dlg.italic.setChecked(line["italic"])
         row = QHBoxLayout()
         row.addWidget(dlg.bold)
@@ -1068,9 +1070,9 @@ class PdfWindow(QMainWindow):
         pages = self.selected_pages()
         n = self.doc.pageCount()
         if len(pages) >= n:
-            QMessageBox.information(self, APP, "A PDF needs at least one page.")
+            QMessageBox.information(self, APP, tr("A PDF needs at least one page."))
             return
-        if QMessageBox.question(self, APP, f"Delete {len(pages)} page{'s' if len(pages) > 1 else ''}?") != QMessageBox.Yes:
+        if QMessageBox.question(self, APP, tr("Delete {pages} page{x}?", pages=len(pages), x='s' if len(pages) > 1 else '')) != QMessageBox.Yes:
             return
         self.step(lambda src, out: P.arrange(src, [i for i in range(n) if i not in pages], out))
 
@@ -1079,7 +1081,7 @@ class PdfWindow(QMainWindow):
             return
         n = self.doc.pageCount()
         default = ",".join(str(i + 1) for i in self.selected_pages())
-        text, ok = QInputDialog.getText(self, "Extract pages", f"Pages to copy into a new PDF (1-{n}):", text=default)
+        text, ok = QInputDialog.getText(self, tr("Extract pages"), tr("Pages to copy into a new PDF (1-{n}):", n=n), text=default)
         if not ok:
             return
         try:
@@ -1087,23 +1089,23 @@ class PdfWindow(QMainWindow):
         except P.PdfError as e:
             QMessageBox.warning(self, APP, str(e))
             return
-        out, _ = QFileDialog.getSaveFileName(self, "Save pages as", str(self._beside("pages")), "PDF files (*.pdf)")
+        out, _ = QFileDialog.getSaveFileName(self, tr("Save pages as"), str(self._beside("pages")), "PDF files (*.pdf)")
         if out:
             self.commit_marks()
             P.extract(self.work, pages, out)
-            self.statusBar().showMessage(f"Saved {len(pages)} pages to {Path(out).name}", 5000)
+            self.statusBar().showMessage(tr("Saved {pages} pages to {path_out_name}", pages=len(pages), path_out_name=Path(out).name), 5000)
 
     def split_file(self) -> None:
         if not self.work:
             return
-        every, ok = QInputDialog.getInt(self, "Split into files", "Pages in each file:", 1, 1, max(1, self.doc.pageCount()))
+        every, ok = QInputDialog.getInt(self, tr("Split into files"), tr("Pages in each file:"), 1, 1, max(1, self.doc.pageCount()))
         if not ok:
             return
-        folder = QFileDialog.getExistingDirectory(self, "Folder for the new files", str(self._beside("").parent))
+        folder = QFileDialog.getExistingDirectory(self, tr("Folder for the new files"), str(self._beside("").parent))
         if folder:
             self.commit_marks()
             outs = P.split(self.work, folder, every)
-            QMessageBox.information(self, APP, f"Made {len(outs)} files in {folder}.")
+            QMessageBox.information(self, APP, tr("Made {outs} files in {folder}.", outs=len(outs), folder=folder))
 
     def _beside(self, suffix: str) -> Path:
         base = self.path or Path.home() / "Documents" / "document.pdf"
@@ -1116,11 +1118,11 @@ class PdfWindow(QMainWindow):
         hits = P.search(self.work, self.find_box.text())
         self.results.clear()
         for i, snip in hits:
-            it = QListWidgetItem(f"Page {i + 1}: {snip}")
+            it = QListWidgetItem(tr("Page {i_1}: {snip}", i_1=i + 1, snip=snip))
             it.setData(Qt.UserRole, i)
             self.results.addItem(it)
         if not hits and self.find_box.text().strip():
-            it = QListWidgetItem("Not found")
+            it = QListWidgetItem(tr("Not found"))
             it.setFlags(Qt.NoItemFlags)
             self.results.addItem(it)
         self.results.setVisible(bool(self.find_box.text().strip()))
@@ -1133,7 +1135,7 @@ class PdfWindow(QMainWindow):
         self.commit_marks()
         fields = P.form_fields(self.work)
         if not fields:
-            QMessageBox.information(self, APP, "This PDF has no form fields. Use Add text to type on it instead.")
+            QMessageBox.information(self, APP, tr("This PDF has no form fields. Use Add text to type on it instead."))
             return
         dlg = FormDialog(self, fields)
         if dlg.exec():
@@ -1148,13 +1150,13 @@ class PdfWindow(QMainWindow):
             self.password = dlg.pw.text()
             self.modified = True
             self.save()
-            self.statusBar().showMessage("Saved with a password", 5000)
+            self.statusBar().showMessage(tr("Saved with a password"), 5000)
 
     def remove_password(self) -> None:
         if not self.password:
-            QMessageBox.information(self, APP, "This PDF has no password.")
+            QMessageBox.information(self, APP, tr("This PDF has no password."))
             return
-        if QMessageBox.question(self, APP, "Save this PDF without its password?") == QMessageBox.Yes:
+        if QMessageBox.question(self, APP, tr("Save this PDF without its password?")) == QMessageBox.Yes:
             self.password = ""
             self.modified = True
             self.save()
@@ -1165,17 +1167,17 @@ class PdfWindow(QMainWindow):
         before = self.work.stat().st_size
         if self.step(lambda src, out: P.compress(src, out)):
             after = self.work.stat().st_size
-            QMessageBox.information(self, APP, f"{before / 1024:.0f} KB → {after / 1024:.0f} KB. Save to keep it.")
+            QMessageBox.information(self, APP, tr("{before_1024:.0f} KB → {after_1024:.0f} KB. Save to keep it.", before_1024=before / 1024, after_1024=after / 1024))
 
     def combine(self) -> None:
-        files, _ = QFileDialog.getOpenFileNames(self, "PDFs to add at the end", str(Path.home() / "Documents"),
+        files, _ = QFileDialog.getOpenFileNames(self, tr("PDFs to add at the end"), str(Path.home() / "Documents"),
                                                 "PDF files (*.pdf)")
         if not files:
             return
         if self.work:
             self.step(lambda src, out: P.merge([src, *files], out))
         else:
-            out, _ = QFileDialog.getSaveFileName(self, "Save combined PDF", str(Path.home() / "Documents" / "combined.pdf"),
+            out, _ = QFileDialog.getSaveFileName(self, tr("Save combined PDF"), str(Path.home() / "Documents" / "combined.pdf"),
                                                  "PDF files (*.pdf)")
             if out:
                 try:
@@ -1186,17 +1188,17 @@ class PdfWindow(QMainWindow):
                 self.open_file(out)
 
     def pictures_to_pdf(self) -> None:
-        files, _ = QFileDialog.getOpenFileNames(self, "Pictures or scans", str(Path.home() / "Pictures"),
+        files, _ = QFileDialog.getOpenFileNames(self, tr("Pictures or scans"), str(Path.home() / "Pictures"),
                                                 "Pictures (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff)")
         if not files:
             return
-        out, _ = QFileDialog.getSaveFileName(self, "Save as PDF", str(Path.home() / "Documents" / "scan.pdf"),
+        out, _ = QFileDialog.getSaveFileName(self, tr("Save as PDF"), str(Path.home() / "Documents" / "scan.pdf"),
                                              "PDF files (*.pdf)")
         if out and self.ok_to_leave():
             try:
                 P.images_to_pdf(files, out)
             except Exception as e:  # Pillow errors
-                QMessageBox.warning(self, APP, f"Could not make the PDF: {e}")
+                QMessageBox.warning(self, APP, tr("Could not make the PDF: {x}", x=e))
                 return
             self.open_file(out)
 
@@ -1204,7 +1206,7 @@ class PdfWindow(QMainWindow):
         if not self.work:
             return
         i = self.view.current_page()
-        out, _ = QFileDialog.getSaveFileName(self, "Save page as picture",
+        out, _ = QFileDialog.getSaveFileName(self, tr("Save page as picture"),
                                              str(self._beside(f"page-{i + 1}").with_suffix(".png")), "PNG (*.png)")
         if out:
             render_page(self.doc, i, 150 / 72).save(out)
@@ -1215,15 +1217,15 @@ class PdfWindow(QMainWindow):
         self.commit_marks()
         inf = P.info(self.work)
         dlg = QDialog(self)
-        dlg.setWindowTitle("Document details")
+        dlg.setWindowTitle(tr("Document details"))
         f = QFormLayout(dlg)
         title, author = QLineEdit(inf.title), QLineEdit(inf.author)
-        f.addRow("Title", title)
-        f.addRow("Author", author)
-        f.addRow("Pages", QLabel(str(inf.pages)))
-        f.addRow("Size", QLabel(f"{self.work.stat().st_size / 1024:.0f} KB"))
-        f.addRow("Form", QLabel("Yes" if inf.has_form else "No"))
-        f.addRow("Password", QLabel("Yes" if self.password else "No"))
+        f.addRow(tr("Title"), tr(title))
+        f.addRow(tr("Author"), author)
+        f.addRow(tr("Pages"), QLabel(str(inf.pages)))
+        f.addRow(tr("Size"), QLabel(tr("{x:.0f} KB", x=self.work.stat().st_size / 1024)))
+        f.addRow(tr("Form"), QLabel(tr("Yes") if inf.has_form else tr("No")))
+        f.addRow(tr("Password"), QLabel(tr("Yes") if self.password else tr("No")))
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(dlg.accept)
         bb.rejected.connect(dlg.reject)
@@ -1238,21 +1240,21 @@ class PdfWindow(QMainWindow):
         self.commit_marks()
         empty = P.pages_without_text(self.work)
         if not empty:
-            QMessageBox.information(self, APP, "Every page already has text you can search and copy.")
+            QMessageBox.information(self, APP, tr("Every page already has text you can search and copy."))
             return
         langs = P.ocr_languages() or ["eng"]
         names = {"eng": "English", "fra": "French", "deu": "German", "spa": "Spanish", "ita": "Italian",
                  "por": "Portuguese", "nld": "Dutch", "pol": "Polish", "cym": "Welsh", "gle": "Irish"}
         labels = [f"{names.get(code, code)} ({code})" for code in langs]
         start = langs.index("eng") if "eng" in langs else 0
-        choice, ok = QInputDialog.getItem(self, "Make searchable",
-                                          f"{len(empty)} page{'s' if len(empty) > 1 else ''} look scanned. Language:",
-                                          labels, start, False)
+        choice, ok = QInputDialog.getItem(self, tr("Make searchable"),
+                                          tr("{empty} page{x} look scanned. Language:", empty=len(empty), x='s' if len(empty) > 1 else ''),
+                                          tr(labels), start, False)
         if not ok:
             return
         lang = langs[labels.index(choice)]
         QApplication.setOverrideCursor(Qt.WaitCursor)
-        self.statusBar().showMessage("Reading the text on scanned pages… this can take a minute.")
+        self.statusBar().showMessage(tr("Reading the text on scanned pages… this can take a minute."))
         QApplication.processEvents()
         try:
             done = self.step(lambda src, out: P.ocr(src, out, lang))
@@ -1260,8 +1262,7 @@ class PdfWindow(QMainWindow):
             QApplication.restoreOverrideCursor()
         if done:
             left = P.pages_without_text(self.work)
-            self.statusBar().showMessage(f"Done: {len(empty) - len(left)} page(s) now have searchable text. "
-                                         "Save to keep it.", 8000)
+            self.statusBar().showMessage(tr("Done: {empty_left} page(s) now have searchable text. Save to keep it.", empty_left=len(empty) - len(left)), 8000)
 
     def print_pdf(self) -> None:
         if not self.work:
@@ -1285,7 +1286,7 @@ class PdfWindow(QMainWindow):
         first, last = printer.fromPage() or 1, printer.toPage() or n
         painter = QPainter()
         if not painter.begin(printer):
-            QMessageBox.warning(self, APP, "The printer could not be started.")
+            QMessageBox.warning(self, APP, tr("The printer could not be started."))
             return 0
         dpi = min(printer.resolution(), 300)
         count = 0

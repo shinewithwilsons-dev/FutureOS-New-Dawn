@@ -1,6 +1,7 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Which offline AI model this PC should use.
 
-Future OS has two offline models. The bigger one gives better answers but needs a PC with
+FutureOS New Dawn has two offline models. The bigger one gives better answers but needs a PC with
 6 GB of memory or more. Below that, loading it together with the desktop can fill the memory
 and freeze the PC, so the offline AI is off unless the user turns on the lighter model.
 
@@ -17,6 +18,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from future_lang import tr
 
 BIG = os.environ.get("FUTURE_AI_BIG", "qwen3:1.7b")
 SMALL = os.environ.get("FUTURE_AI_SMALL", "qwen3:0.6b")
@@ -139,7 +141,7 @@ def describe(gb: float | None = None, setting: str | None = None) -> str:
     setting = mode() if setting is None else setting
     model = choose(setting, gb)
     if model is None:
-        return (f"Offline AI is off (this PC has about {gb:.0f} GB of memory)." if setting == "auto"
+        return (tr("Offline AI is off (this PC has about {gb:.0f} GB of memory).", gb=gb) if setting == "auto"
                 else "Offline AI is off.")
     if model in (STRONG_4B, STRONG_8B):
         return "Offline AI is on with the stronger model and full access: it can run commands and edit files."
@@ -150,7 +152,7 @@ def describe(gb: float | None = None, setting: str | None = None) -> str:
 
 
 # ----- Goose, Ultron's engine -----
-MARK = "# Managed by Future OS (Control Centre > Assistant). Delete this line to manage this file yourself."
+MARK = "# Managed by FutureOS New Dawn (Control Centre > Assistant). Delete this line to manage this file yourself."
 
 
 def goose_config_file() -> Path:
@@ -158,7 +160,7 @@ def goose_config_file() -> Path:
 
 
 def managed_goose() -> bool:
-    """True when Future OS writes Goose's settings (the user hasn't taken them over, e.g. for an online AI)."""
+    """True when FutureOS New Dawn writes Goose's settings (the user hasn't taken them over, e.g. for an online AI)."""
     try:
         return goose_config_file().read_text().startswith(MARK)
     except OSError:

@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: © 2026 Toparma Ltd
 "use strict";
 const $ = id => document.getElementById(id);
 const send = m => chrome.runtime.sendMessage(m);

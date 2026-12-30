@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Hardware, devices and drivers: what's in the PC, which driver runs each part, and what's missing."""
 from __future__ import annotations
 

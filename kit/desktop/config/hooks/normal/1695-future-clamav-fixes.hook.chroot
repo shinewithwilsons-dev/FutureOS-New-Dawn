@@ -1,5 +1,6 @@
 #!/bin/sh
-# Future OS 0.6.3: two virus-protection fixes found in the Server edition test.
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.6.3: two virus-protection fixes found in the Server edition test.
 set -e
 C=/etc/clamav/clamd.conf
 [ -f "$C" ] || { echo "1695: $C missing" >&2; exit 1; }
@@ -8,7 +9,11 @@ C=/etc/clamav/clamd.conf
 grep -q '^OnAccessExcludeRootUID' "$C" || echo 'OnAccessExcludeRootUID yes' >> "$C"
 # 2. Debian starts a one-shot updater beside the updater service; both at once fail on the log lock.
 systemctl disable clamav-freshclam-once.timer 2>/dev/null || true
-# Only one real-time scanner: Future OS has its own clamonacc.service, so Debian's copy stays off.
+# The one-shot service is also enabled on its own (WantedBy=multi-user.target). Turn it off too,
+# but only where the updater service runs, so definitions still update.
+if systemctl is-enabled clamav-freshclam.service >/dev/null 2>&1; then systemctl disable clamav-freshclam-once.service 2>/dev/null || true; fi
+# Only one real-time scanner: FutureOS New Dawn has its own clamonacc.service, so Debian's copy stays off.
 if [ -f /etc/systemd/system/clamonacc.service ]; then systemctl disable clamav-clamonacc.service 2>/dev/null || true; fi
 grep -q '^OnAccessExcludeRootUID yes' "$C"
+if systemctl is-enabled clamav-freshclam.service >/dev/null 2>&1 && systemctl is-enabled clamav-freshclam-once.service >/dev/null 2>&1; then echo "1695: both updaters still enabled" >&2; exit 1; fi
 echo "1695: real-time scanning lets the scanner work; one updater ($(systemctl is-enabled clamav-freshclam.service 2>/dev/null)), one real-time scanner"

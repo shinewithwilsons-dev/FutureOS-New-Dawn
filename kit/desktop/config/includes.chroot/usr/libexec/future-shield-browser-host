@@ -1,4 +1,5 @@
 #!/usr/bin/python3 -I
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Shield's helper for the browser extension (Chromium native messaging).
 
 Two requests only:

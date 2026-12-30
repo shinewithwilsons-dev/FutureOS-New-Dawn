@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Minimal MCP server (JSON-RPC 2.0 over stdio, one JSON object per line).
 
 Open Ultron starts it from ~/.openjarvis/config.toml:

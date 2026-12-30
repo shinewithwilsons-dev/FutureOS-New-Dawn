@@ -1,0 +1,16 @@
+[package]
+name = "future-shield-watch"
+version = "0.1.1"
+edition = "2021"
+rust-version = "1.85"
+license = "GPL-3.0-or-later"
+description = "Runs ClamAV's on-access scanner so that every disk is covered, and says truthfully what is not"
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+lto = true
+strip = true
+panic = "abort"
+opt-level = "s"

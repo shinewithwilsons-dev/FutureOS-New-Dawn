@@ -1,22 +1,23 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Malware scanning with ClamAV, with progress, cancel and a parsed list of threats.
 
 The scanner walks the chosen folders itself (so it can count files, skip exclusions and show
-progress), writes the list to a temporary file and runs `clamdscan --fdpass --file-list` (fast,
-uses the running daemon) or falls back to `clamscan --file-list`. Every output line is
+progress) and hands the list to scanfiles.py, which uses every processor core. ClamAV's own output lines are
 "<path>: OK", "<path>: <Signature> FOUND" or "<path>: <reason> ERROR".
 """
 from __future__ import annotations
 
-import errno
 import os
 import shutil
-import subprocess
-import tempfile
 import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
+
+from .filecheck import ARCHIVE_SUFFIXES, LIMIT_NAME, blocked_by_realtime, size_limit, too_big_inside
+from .scanfiles import Scan
+from future_lang import tr
 
 HOME = Path.home()
 
@@ -28,7 +29,6 @@ QUICK_TARGETS = [
 ]
 FULL_TARGETS = [HOME, Path("/media"), Path("/tmp"), Path("/var/tmp"), Path("/opt"), Path("/usr/local")]
 SKIP_DIRS = {".cache", "node_modules", ".git", "__pycache__", ".Trash-1000", "proc", "sys"}
-MAX_SCAN_BYTES = 400 * 1024 * 1024      # same idea as ClamAV's MaxFileSize: skip huge files
 
 
 @dataclass
@@ -57,6 +57,8 @@ class ScanResult:
     files_scanned: int = 0
     threats: list[Threat] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    too_big: list[str] = field(default_factory=list)      # bigger than the scanner can check: never "clean"
+    partly: list[str] = field(default_factory=list)       # archives that hold more than it can check
     cancelled: bool = False
     engine: str = ""
 
@@ -91,16 +93,6 @@ def parse_line(line: str) -> tuple[str, str, str] | None:
 BLOCKED_NAME = "Blocked.By-Real-Time-Protection"
 
 
-def blocked_by_realtime(path: str) -> bool:
-    try:
-        with open(path, "rb"):
-            return False
-    except PermissionError as exc:
-        return exc.errno == errno.EPERM
-    except OSError:
-        return False
-
-
 def is_excluded(path: str, exclusions: Iterable[str]) -> bool:
     p = os.path.normcase(os.path.abspath(path))
     for ex in exclusions:
@@ -111,8 +103,25 @@ def is_excluded(path: str, exclusions: Iterable[str]) -> bool:
 
 
 def collect_files(targets: Iterable[Path], exclusions: Iterable[str] = (),
-                  cancel: threading.Event | None = None) -> list[str]:
+                  cancel: threading.Event | None = None, too_big: list[str] | None = None,
+                  skip_dirs: Iterable[str] = SKIP_DIRS, partly: list[str] | None = None) -> list[str]:
+    """The files to scan. Those the scanner would skip because of their size go to `too_big` instead.
+
+    Archives that hold more than it looks into are scanned as far as it goes, and also put in `partly`.
+    """
     exclusions = list(exclusions)
+    limit = size_limit()
+    too_big = [] if too_big is None else too_big
+
+    def add(p: str, size: int) -> None:
+        seen.add(p)
+        if size >= limit:
+            too_big.append(p)
+            return
+        out.append(p)
+        if partly is not None and p.lower().endswith(ARCHIVE_SUFFIXES) and too_big_inside(p):
+            partly.append(p)
+
     seen, out = set(), []
     for t in targets:
         t = Path(t)
@@ -120,15 +129,14 @@ def collect_files(targets: Iterable[Path], exclusions: Iterable[str] = (),
             break
         if t.is_file() and not t.is_symlink():
             if not is_excluded(str(t), exclusions) and str(t) not in seen:
-                seen.add(str(t))
-                out.append(str(t))
+                add(str(t), t.stat().st_size)
             continue
         if not t.is_dir():
             continue
         for dirpath, dirnames, filenames in os.walk(t, followlinks=False):
             if cancel is not None and cancel.is_set():
                 break
-            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS
+            dirnames[:] = [d for d in dirnames if d not in skip_dirs
                            and not is_excluded(os.path.join(dirpath, d), exclusions)]
             for f in filenames:
                 p = os.path.join(dirpath, f)
@@ -138,10 +146,9 @@ def collect_files(targets: Iterable[Path], exclusions: Iterable[str] = (),
                     st = os.lstat(p)
                 except OSError:
                     continue
-                if not (st.st_mode & 0o170000 == 0o100000) or st.st_size > MAX_SCAN_BYTES:
+                if not (st.st_mode & 0o170000 == 0o100000):
                     continue        # regular files only
-                seen.add(p)
-                out.append(p)
+                add(p, st.st_size)
     return out
 
 
@@ -153,8 +160,8 @@ def scanner_command(list_file: str) -> tuple[list[str], str]:
     if shutil.which("clamdscan") and _daemon_up():
         return ["clamdscan", "--fdpass", "--no-summary", f"--file-list={list_file}"], "clamd"
     if shutil.which("clamscan"):
-        return ["clamscan", "--no-summary", "--stdout", f"--file-list={list_file}"], "clamscan"
-    raise RuntimeError("The virus scanner (ClamAV) is not installed.")
+        return ["clamscan", "--no-summary", "--stdout", "--alert-exceeds-max=yes", f"--file-list={list_file}"], "clamscan"
+    raise RuntimeError(tr("The virus scanner (ClamAV) is not installed."))
 
 
 def _daemon_up() -> bool:
@@ -173,21 +180,17 @@ class ScanJob:
         self.allowed = set(allowed_hashes)
         self.progress = progress or (lambda r, p: None)
         self._cancel = threading.Event()
-        self._proc: subprocess.Popen | None = None
+        self._scan: Scan | None = None
 
     def cancel(self) -> None:
         self._cancel.set()
-        p = self._proc
-        if p and p.poll() is None:
-            try:
-                p.terminate()
-            except OSError:
-                pass
+        if self._scan:
+            self._scan.stop()
 
     def run(self) -> ScanResult:
         r = ScanResult(self.kind, [str(t) for t in self.targets], time.time())
         self.progress(r, "Finding files…")
-        files = collect_files(self.targets, self.exclusions, self._cancel)
+        files = collect_files(self.targets, self.exclusions, self._cancel, r.too_big, partly=r.partly)
         r.files_total = len(files)
         if self._cancel.is_set():
             r.cancelled, r.finished = True, time.time()
@@ -195,43 +198,32 @@ class ScanJob:
         if not files:
             r.finished = time.time()
             return r
-        fd, list_file = tempfile.mkstemp(prefix="future-shield-", suffix=".lst")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
-                f.write("\n".join(files) + "\n")
-            cmd, r.engine = scanner_command(list_file)
-            self._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                          text=True, errors="replace", bufsize=1)
-            last = 0.0
-            assert self._proc.stdout is not None
-            for line in self._proc.stdout:
-                parsed = parse_line(line)
-                if not parsed:
-                    continue
-                path, status, detail = parsed
-                r.files_scanned += 1
-                if status == "FOUND":
-                    if not self._allowed(path):
-                        r.threats.append(Threat(path, detail))
-                        self.progress(r, path)
-                elif status == "ERROR" and "Excluded" not in detail:
-                    if blocked_by_realtime(path) and not self._allowed(path):
-                        r.threats.append(Threat(path, BLOCKED_NAME))
-                        self.progress(r, path)
-                    else:
-                        r.errors.append(f"{path}: {detail}")
-                now = time.monotonic()
-                if now - last > 0.1:
-                    last = now
+        self._scan = Scan(files, scanner_command, split="FUTURE_SHIELD_SCANNER" not in os.environ)
+        if self._cancel.is_set():               # pressed just now, before there was a scan to stop
+            self._scan.stop()
+        last = 0.0
+        for path, status, detail, _ in self._scan:
+            r.files_scanned += 1
+            if status == "FOUND" and detail.startswith(LIMIT_NAME):
+                r.partly.append(path)           # not a threat: must never be offered for the Vault
+            elif status == "FOUND":
+                if not self._allowed(path):
+                    r.threats.append(Threat(path, detail))
                     self.progress(r, path)
-            self._proc.wait()
-            if self._cancel.is_set():
-                r.cancelled = True
-        finally:
-            try:
-                os.unlink(list_file)
-            except OSError:
-                pass
+            elif status == "ERROR" and "Excluded" not in detail:
+                if blocked_by_realtime(path) and not self._allowed(path):
+                    r.threats.append(Threat(path, BLOCKED_NAME))
+                    self.progress(r, path)
+                else:
+                    r.errors.append(f"{path}: {detail}")
+            now = time.monotonic()
+            if now - last > 0.1:
+                last = now
+                self.progress(r, path)
+        r.engine = self._scan.engine
+        r.cancelled = self._cancel.is_set()
+        infected = {t.path for t in r.threats}
+        r.partly = sorted(set(r.partly) - infected)
         r.files_scanned = min(r.files_scanned, r.files_total)
         r.finished = time.time()
         self.progress(r, "")

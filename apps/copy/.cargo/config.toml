@@ -1,0 +1,3 @@
+# Only versions that build with the Rust in Debian 13.
+[resolver]
+incompatible-rust-versions = "fallback"

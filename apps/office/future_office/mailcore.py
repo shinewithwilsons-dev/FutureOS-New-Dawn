@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Mail's engine: IMAP sync into an offline SQLite cache, SMTP sending, and safety checks.
 
 Accounts live in ~/.config/future-office/mail-accounts.json (no passwords). Passwords go
@@ -16,17 +17,21 @@ import json
 import mimetypes
 import os
 import re
-import shutil
 import smtplib
 import sqlite3
 import ssl
-import subprocess
 import time
 from dataclasses import asdict, dataclass, field
 from email.message import EmailMessage
 from email.utils import formataddr, getaddresses, make_msgid, parseaddr, parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlparse
+from .i18n import tr
+
+try:
+    from future_shield import filecheck       # one virus check for all the Future apps
+except ImportError:
+    filecheck = None
 
 FIRST_SYNC = 300                  # newest messages fetched per folder on first sync
 PROVIDERS = {
@@ -57,6 +62,10 @@ DANGEROUS_EXT = {".exe", ".scr", ".bat", ".cmd", ".com", ".pif", ".vbs", ".js", 
 
 class MailError(Exception):
     pass
+
+
+class Refused(MailError):
+    """The server said no: the message is not kept to try again by itself."""
 
 
 def config_dir() -> Path:
@@ -258,22 +267,26 @@ def risky_attachment(name: str) -> bool:
     return ext in DANGEROUS_EXT or bool(re.search(r"\.(pdf|docx?|xlsx?|jpe?g|png|txt)\s*\.\w+$", lower))
 
 
-def scan_file(path: Path) -> tuple[bool, str]:
-    """(clean, message) using ClamAV (clamdscan if the daemon runs, else clamscan)."""
-    for tool, args in (("clamdscan", ["--fdpass", "--no-summary"]), ("clamscan", ["--no-summary"])):
-        exe = shutil.which(tool)
-        if not exe:
-            continue
-        try:
-            r = subprocess.run([exe, *args, str(path)], capture_output=True, text=True, timeout=120)
-        except (OSError, subprocess.TimeoutExpired):
-            continue
-        if r.returncode == 0:
-            return True, "No threats found"
-        if r.returncode == 1:
-            m = re.search(r":\s*(.+?)\s+FOUND", r.stdout)
-            return False, m.group(1) if m else "Threat found"
-    return True, "Not scanned (antivirus not installed)"
+def scan_file(path: Path) -> tuple[int, str]:
+    """(state, detail) from Future Shield; the states are filecheck's, or 0 if Shield is not there."""
+    if filecheck is None:
+        return 0, "Future Shield is not installed or is too old"
+    return filecheck.check(path, timeout=120)
+
+
+def unchecked_text(state: int, name: str) -> str | None:
+    """What to tell the user about an attachment that was not (fully) checked; None if it was."""
+    if filecheck is None:
+        return tr("Couldn't check {name} for viruses.", name=name)
+    if state in (filecheck.CLEAN, filecheck.THREAT):
+        return None
+    return {filecheck.TOO_BIG: tr("{name} is too big to check for viruses.", name=name),
+            filecheck.PARTLY: tr("{name} is too big to fully check for viruses.", name=name)}.get(
+                state, tr("Couldn't check {name} for viruses.", name=name))
+
+
+def too_big_to_check(size: int) -> bool:
+    return filecheck is not None and size >= filecheck.size_limit()
 
 
 def build_message(account: Account, to: str, subject: str, text: str, cc: str = "", bcc: str = "",
@@ -333,7 +346,7 @@ def quote(msg: EmailMessage) -> str:
         body = htmlmod.unescape(re.sub(r"<[^>]+>", "", re.sub(r"(?i)<br\s*/?>|</p>", "\n", body)))
     who = decode_header(msg.get("From"))
     when = decode_header(msg.get("Date"))
-    return f"\n\nOn {when}, {who} wrote:\n" + "\n".join("> " + line for line in body.strip().splitlines())
+    return tr("\n\nOn {when}, {who} wrote:\n", when=when, who=who) + "\n".join("> " + line for line in body.strip().splitlines())
 
 
 # ------------------------------------------------------------------ local cache
@@ -490,10 +503,10 @@ class Connection:
                 self.imap.login(self.account.username, self.password)
             except imaplib.IMAP4.error as exc:
                 self.imap = None
-                raise MailError(f"Sign-in was refused: {exc}") from exc
+                raise Refused(tr("Sign-in was refused: {exc}", exc=exc)) from exc
             except OSError as exc:
                 self.imap = None
-                raise MailError(f"Could not reach {self.account.imap_host}: {exc}") from exc
+                raise MailError(tr("Could not reach {x}: {exc}", x=self.account.imap_host, exc=exc)) from exc
         return self.imap
 
     def close(self) -> None:
@@ -535,7 +548,7 @@ class Connection:
         im = self.connect()
         typ, _ = im.select(_imap_quote(folder))
         if typ != "OK":
-            raise MailError(f"Could not open {folder}")
+            raise MailError(tr("Could not open {folder}", folder=folder))
         validity = int((im.response("UIDVALIDITY")[1] or [b"0"])[0] or 0)
         old_validity, last = self.cache.folder_state(folder)
         if old_validity is not None and old_validity != validity:
@@ -590,7 +603,7 @@ class Connection:
         ids = ",".join(map(str, uids))
         typ, _ = im.uid("COPY", ids, _imap_quote(target))
         if typ != "OK":
-            raise MailError(f"Could not move to {target}")
+            raise MailError(tr("Could not move to {target}", target=target))
         im.uid("STORE", ids, "+FLAGS", "(\\Deleted)")
         im.expunge()
         self.cache.remove(folder, uids)
@@ -615,7 +628,7 @@ class Connection:
 def send(account: Account, password: str, msg: EmailMessage, smtp_factory=None) -> None:
     to = recipients(msg)
     if not to:
-        raise MailError("Add at least one recipient.")
+        raise Refused(tr("Add at least one recipient."))
     bcc = msg.get("Bcc")
     if bcc:
         del msg["Bcc"]                      # never show Bcc to the other recipients
@@ -632,9 +645,9 @@ def send(account: Account, password: str, msg: EmailMessage, smtp_factory=None) 
             s.login(account.username, password)
             s.send_message(msg, to_addrs=to)
     except smtplib.SMTPAuthenticationError as exc:
-        raise MailError("The mail server refused the password.") from exc
+        raise Refused(tr("The mail server refused the password.")) from exc
     except (smtplib.SMTPException, OSError) as exc:
-        raise MailError(f"Could not send: {exc}") from exc
+        raise MailError(tr("Could not send: {exc}", exc=exc)) from exc
     finally:
         if bcc:
             msg["Bcc"] = bcc

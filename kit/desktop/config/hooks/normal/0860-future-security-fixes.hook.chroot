@@ -1,5 +1,6 @@
 #!/bin/sh
-# Future OS 0.4: antivirus and real-time protection start reliably (both failed in the 0.3 boot test),
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.4: antivirus and real-time protection start reliably (both failed in the 0.3 boot test),
 # and the browser/desktop stop asking new users to set up a KDE Wallet.
 set -e
 
@@ -60,7 +61,7 @@ grep -q '^OnAccessExcludeRootUID' /etc/clamav/clamd.conf || echo 'OnAccessExclud
 mkdir -p /etc/xdg
 printf '[Wallet]\nEnabled=false\nFirst Use=false\n' > /etc/xdg/kwalletrc
 
-# 5. Future OS bookmarks instead of Debian's.
+# 5. FutureOS New Dawn bookmarks instead of Debian's.
 cat > /usr/share/chromium/initial_bookmarks.html <<'HTML'
 <!DOCTYPE NETSCAPE-Bookmark-file-1>
 <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">

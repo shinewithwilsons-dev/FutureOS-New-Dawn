@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Welcome to Future OS
+Name=Welcome to FutureOS New Dawn
 Exec=sh -c "test -d /run/live/medium || exec future-welcome --if-first-run"
-Icon=preferences-desktop-theme
+Icon=future-welcome
 X-KDE-autostart-phase=2
 NoDisplay=true

@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# While the PC sleeps and wakes, its own firmware runs the fans. Ours starts again afterwards.
+case "$1" in
+  pre) if systemctl -q is-active future-fan.service; then : > /run/future-fan/asleep; systemctl stop future-fan.service; fi ;;
+  post) if [ -e /run/future-fan/asleep ]; then rm -f /run/future-fan/asleep; systemctl --no-block start future-fan.service; fi ;;
+esac
+exit 0

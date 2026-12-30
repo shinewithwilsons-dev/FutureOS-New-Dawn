@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Future Copy
+Comment=Copy and move files quickly
+Icon=future-copy
+Exec=future-copy-window copy %F
+NoDisplay=true
+Categories=Utility;

@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Mail merge: «Field» placeholders filled from a CSV (or spreadsheet saved as CSV)."""
 from __future__ import annotations
 

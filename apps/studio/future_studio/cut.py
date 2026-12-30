@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Cut: the Future Studio video editor.
 
 Media bin, a multi-track timeline (three picture tracks over two sound tracks), titles, fades, trimming and
@@ -24,6 +25,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QColo
 
 from . import timeline as T
 from .timeline import VIDEO_TRACKS, Clip, CutError, Project
+from .choice import Choice
+from future_lang import tr as tr_
+from future_lang import tr as tr_
 
 APP = "Future Cut"
 ROW = 54
@@ -491,23 +495,23 @@ class Preview(QLabel):
 class SettingsDialog(QDialog):
     def __init__(self, parent, prj: Project) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Project settings")
+        self.setWindowTitle(tr_("Project settings"))
         f = QFormLayout(self)
-        self.size = QComboBox()
+        self.size = Choice()
         for name, (w, h) in T.PRESETS.items():
             self.size.addItem(name, (w, h))
         cur = (prj.width, prj.height)
         idx = next((i for i in range(self.size.count()) if self.size.itemData(i) == cur), -1)
         if idx < 0:
-            self.size.addItem(f"Custom ({prj.width} × {prj.height})", cur)
+            self.size.addItem(tr_("Custom ({prj_width} × {prj_height})", prj_width=prj.width, prj_height=prj.height), cur)
             idx = self.size.count() - 1
         self.size.setCurrentIndex(idx)
-        self.fps = QComboBox()
+        self.fps = Choice()
         for v in (24, 25, 30, 50, 60):
-            self.fps.addItem(f"{v} frames a second", v)
+            self.fps.addItem(tr_("{v} frames a second", v=v), v)
         self.fps.setCurrentIndex(max(0, self.fps.findData(prj.fps)))
-        f.addRow("Picture size:", self.size)
-        f.addRow("Frame rate:", self.fps)
+        f.addRow(tr_("Picture size:"), self.size)
+        f.addRow(tr_("Frame rate:"), self.fps)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
@@ -521,16 +525,16 @@ class SettingsDialog(QDialog):
 class ExportDialog(QDialog):
     def __init__(self, parent, prj: Project, start: str) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Export video")
+        self.setWindowTitle(tr_("Export video"))
         f = QFormLayout(self)
-        self.fmt = QComboBox()
+        self.fmt = Choice()
         self.fmt.addItems(list(T.EXPORT_FORMATS))
-        self.res = QComboBox()
-        self.res.addItem(f"Project size ({prj.width} × {prj.height})", 1.0)
-        self.res.addItem(f"Half size ({prj.width // 2} × {prj.height // 2})", 0.5)
+        self.res = Choice()
+        self.res.addItem(tr_("Project size ({prj_width} × {prj_height})", prj_width=prj.width, prj_height=prj.height), 1.0)
+        self.res.addItem(tr_("Half size ({prj_width_2} × {prj_height_2})", prj_width_2=prj.width // 2, prj_height_2=prj.height // 2), 0.5)
         if prj.height > 720:
             self.res.addItem(f"720p ({round(prj.width * 720 / prj.height)} × 720)", 720 / prj.height)
-        self.quality = QComboBox()
+        self.quality = Choice()
         self.quality.addItems(list(T.QUALITY))
         self.quality.setCurrentText("Good")
         self.path = QLineEdit(start)
@@ -538,18 +542,18 @@ class ExportDialog(QDialog):
         browse.setText("…")
         browse.clicked.connect(self._browse)
         self.fmt.currentIndexChanged.connect(self._ext)
-        f.addRow("Format:", self.fmt)
-        f.addRow("Size:", self.res)
-        f.addRow("Quality:", self.quality)
+        f.addRow(tr_("Format:"), self.fmt)
+        f.addRow(tr_("Size:"), self.res)
+        f.addRow(tr_("Quality:"), self.quality)
         row = QWidget()
         h = QHBoxLayout(row)
         h.setContentsMargins(0, 0, 0, 0)
         h.addWidget(self.path)
         h.addWidget(browse)
-        f.addRow("Save to:", row)
-        f.addRow(QLabel(f"Length: {fmt_time(prj.duration, prj.fps)}"))
+        f.addRow(tr_("Save to:"), row)
+        f.addRow(QLabel(tr_("Length: {x}", x=fmt_time(prj.duration, prj.fps))))
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText("Export")
+        bb.button(QDialogButtonBox.Ok).setText(tr_("Export"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         f.addRow(bb)
@@ -561,7 +565,7 @@ class ExportDialog(QDialog):
 
     def _browse(self) -> None:
         ext = T.EXPORT_FORMATS[self.fmt.currentText()][0]
-        path, _ = QFileDialog.getSaveFileName(self, "Export video", self.path.text(), f"Video (*{ext})")
+        path, _ = QFileDialog.getSaveFileName(self, tr_("Export video"), self.path.text(), tr_("Video (*{ext})", ext=ext))
         if path:
             self.path.setText(path)
 
@@ -601,15 +605,15 @@ class CutWindow(QMainWindow):
         self.time_lab = QLabel("0:00:00.00")
         self.time_lab.setStyleSheet("font: 15px monospace; color:#eee;")
         self.play_btn = QPushButton("▶")
-        self.play_btn.setToolTip("Play / pause (Space)")
+        self.play_btn.setToolTip(tr_("Play / pause (Space)"))
         self.play_btn.clicked.connect(self.toggle_play)
         btns = []
         for text, tip, fn in (("⏮", "Go to start (Home)", lambda: self.seek(0)),
                               ("◀|", "Back one frame (Left)", lambda: self.seek(self.playhead - 1 / self.prj.fps)),
                               ("|▶", "Forward one frame (Right)", lambda: self.seek(self.playhead + 1 / self.prj.fps)),
                               ("⏭", "Go to end (End)", lambda: self.seek(self.prj.duration))):
-            b = QPushButton(text)
-            b.setToolTip(tip)
+            b = QPushButton(tr_(text))
+            b.setToolTip(tr_(tip))
             b.clicked.connect(fn)
             btns.append(b)
         bar = QHBoxLayout()
@@ -630,12 +634,12 @@ class CutWindow(QMainWindow):
         for text, tip, fn in (("✂ Split", "Split at the playhead (S)", self.split),
                               ("🗑 Delete", "Delete (Del); Shift+Del closes the gap", lambda: self.delete()),
                               ("T Title", "Add a title at the playhead (T)", self.add_title)):
-            b = QPushButton(text)
-            b.setToolTip(tip)
+            b = QPushButton(tr_(text))
+            b.setToolTip(tr_(tip))
             b.clicked.connect(fn)
             zoom_row.addWidget(b)
         zoom_row.addStretch()
-        zoom_row.addWidget(QLabel("Zoom"))
+        zoom_row.addWidget(QLabel(tr_("Zoom")))
         self.zoom = QSlider(Qt.Horizontal)
         self.zoom.setRange(4, 400)
         self.zoom.setValue(60)
@@ -674,9 +678,9 @@ class CutWindow(QMainWindow):
         self.bin.dragEnterEvent = self._bin_drag
         self.bin.dragMoveEvent = self._bin_drag
         self.bin.dropEvent = self._bin_drop
-        imp = QPushButton("＋ Import media…")
+        imp = QPushButton(tr_("＋ Import media…"))
         imp.clicked.connect(self.import_media)
-        add = QPushButton("Add to timeline")
+        add = QPushButton(tr_("Add to timeline"))
         add.clicked.connect(lambda: self.add_media_to_timeline([i.data(Qt.UserRole) for i in self.bin.selectedItems()]))
         bw = QWidget()
         bl = QVBoxLayout(bw)
@@ -684,7 +688,7 @@ class CutWindow(QMainWindow):
         bl.addWidget(imp)
         bl.addWidget(self.bin, 1)
         bl.addWidget(add)
-        dock = QDockWidget("Media", self)
+        dock = QDockWidget(tr_("Media"), self)
         dock.setWidget(bw)
         self.addDockWidget(Qt.LeftDockWidgetArea, dock)
         # inspector
@@ -704,7 +708,7 @@ class CutWindow(QMainWindow):
         self.i_vol = QSlider(Qt.Horizontal)
         self.i_vol.setRange(0, 200)
         self.i_vol_lab = QLabel("100 %")
-        self.i_mute = QCheckBox("Mute")
+        self.i_mute = QCheckBox(tr_("Mute"))
         self.i_text = QPlainTextEdit()
         self.i_text.setFixedHeight(70)
         self.i_size = QSpinBox()
@@ -712,11 +716,11 @@ class CutWindow(QMainWindow):
         self.i_size.setSuffix(" px")
         self.i_colour = QToolButton()
         self.i_colour.setFixedSize(50, 22)
-        self.i_pos = QComboBox()
+        self.i_pos = Choice()
         self.i_pos.addItem("Centre", "center")
         self.i_pos.addItem("Lower third", "lower")
         self.i_pos.addItem("Top", "top")
-        self.i_box = QCheckBox("Dark band behind")
+        self.i_box = QCheckBox(tr_("Dark band behind"))
         self.i_info = QLabel()
         self.i_info.setWordWrap(True)
         self.rows = {}
@@ -727,10 +731,10 @@ class CutWindow(QMainWindow):
                               ("text", "Title text:", self.i_text), ("size", "Text size:", self.i_size),
                               ("colour", "Text colour:", self.i_colour), ("pos", "Position:", self.i_pos),
                               ("box", "", self.i_box)):
-            f.addRow(label, w)
+            f.addRow(tr_(label), w)
             self.rows[key] = w
         f.addRow(self.i_info)
-        self.i_none = QLabel("Select a clip on the timeline to change it.")
+        self.i_none = QLabel(tr_("Select a clip on the timeline to change it."))
         self.i_none.setWordWrap(True)
         f.addRow(self.i_none)
         self.i_name.editingFinished.connect(lambda: self.set_clip(name=self.i_name.text()))
@@ -751,7 +755,7 @@ class CutWindow(QMainWindow):
         self._text_timer.setSingleShot(True)
         self._text_timer.setInterval(400)
         self._text_timer.timeout.connect(lambda: self.set_clip(text=self.i_text.toPlainText()))
-        idock = QDockWidget("Clip", self)
+        idock = QDockWidget(tr_("Clip"), self)
         idock.setWidget(self.insp)
         self.addDockWidget(Qt.RightDockWidgetArea, idock)
         self.statusBar()
@@ -775,13 +779,13 @@ class CutWindow(QMainWindow):
         mb = self.menuBar()
 
         def add(menu, text, fn, key=None):
-            a = QAction(text, self)
+            a = QAction(tr_(text), self)
             a.triggered.connect(fn)
             if key:
                 a.setShortcut(QKeySequence(key))
             menu.addAction(a)
             return a
-        m = mb.addMenu("&File")
+        m = mb.addMenu(tr_("&File"))
         add(m, "&New project", self.new, QKeySequence.New)
         add(m, "&Open project…", self.open, QKeySequence.Open)
         add(m, "&Save", self.save, QKeySequence.Save)
@@ -792,7 +796,7 @@ class CutWindow(QMainWindow):
         m.addSeparator()
         add(m, "Project &settings…", self.settings)
         add(m, "&Quit", self.close, QKeySequence.Quit)
-        m = mb.addMenu("&Edit")
+        m = mb.addMenu(tr_("&Edit"))
         add(m, "&Undo", self.undo, QKeySequence.Undo)
         add(m, "&Redo", self.redo, QKeySequence.Redo)
         m.addSeparator()
@@ -801,16 +805,16 @@ class CutWindow(QMainWindow):
         add(m, "Delete and close &gap", lambda: self.delete(ripple=True), "Shift+Del")
         add(m, "D&uplicate", self.duplicate, "Ctrl+D")
         add(m, "Select &all", lambda: self.tl.select(self.prj.clips), QKeySequence.SelectAll)
-        m = mb.addMenu("&Clip")
+        m = mb.addMenu(tr_("&Clip"))
         add(m, "Add &title", self.add_title, "T")
         add(m, "Fade &in (1 s)", lambda: self.set_clip(fade_in=1.0))
         add(m, "Fade &out (1 s)", lambda: self.set_clip(fade_out=1.0))
         add(m, "&Mute / unmute", lambda: self.set_clip(muted=not all(c.muted for c in self.tl.selected_clips())), "M")
-        m = mb.addMenu("&View")
+        m = mb.addMenu(tr_("&View"))
         add(m, "Zoom timeline &in", lambda: self.zoom.setValue(int(self.tl.pps * 1.5)), "=")
         add(m, "Zoom timeline &out", lambda: self.zoom.setValue(int(self.tl.pps / 1.5)), "-")
         add(m, "&Fit timeline", self.fit_timeline, "Shift+Z")
-        play = QAction("Play / pause", self)
+        play = QAction(tr_("Play / pause"), self)
         play.setShortcut(QKeySequence(Qt.Key_Space))
         play.triggered.connect(self.toggle_play)
         self.addAction(play)
@@ -837,7 +841,7 @@ class CutWindow(QMainWindow):
 
     # ---- status, title ---------------------------------------------------------
     def status(self, text: str, ms: int = 3000) -> None:
-        self.statusBar().showMessage(text, ms)
+        self.statusBar().showMessage(tr_(text), ms)
 
     def _title(self) -> None:
         name = self.path.name if self.path else self.untitled
@@ -897,8 +901,8 @@ class CutWindow(QMainWindow):
         exts = " ".join(f"*{x}" for x in sorted(T.IMAGE_EXT | T.AUDIO_EXT |
                                                 {".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v", ".mpg", ".mpeg",
                                                  ".wmv", ".flv", ".3gp", ".ts", ".mts", ".gif"}))
-        paths, _ = QFileDialog.getOpenFileNames(self, "Import media", str(Path.home() / "Videos"),
-                                                f"Video, sound and pictures ({exts});;All files (*)")
+        paths, _ = QFileDialog.getOpenFileNames(self, tr_("Import media"), str(Path.home() / "Videos"),
+                                                tr_("Video, sound and pictures ({exts});;All files (*)", exts=exts))
         self.add_media(paths)
 
     def add_media(self, paths: list[str]) -> list[T.MediaInfo]:
@@ -916,7 +920,7 @@ class CutWindow(QMainWindow):
         self._fill_bin()
         self._title()
         if bad:
-            QMessageBox.warning(self, APP, "Some files could not be added:\n\n" + "\n".join(bad[:10]))
+            QMessageBox.warning(self, APP, tr_("Some files could not be added:\n\n") + "\n".join(bad[:10]))
         return infos
 
     def _fill_bin(self) -> None:
@@ -1089,11 +1093,11 @@ class CutWindow(QMainWindow):
             self.i_box.setChecked(c.box)
             self.i_box.blockSignals(False)
             kind = {"video": "Video", "image": "Picture", "audio": "Sound", "title": "Title"}[c.kind]
-            info = f"{kind} on {c.track}"
+            info = tr_("{kind} on {c_track}", kind=kind, c_track=c.track)
             if c.path:
                 info += f"\n{Path(c.path).name}"
             if len(sel) > 1:
-                info += f"\n{len(sel)} clips selected"
+                info += tr_("\n{sel} clips selected", sel=len(sel))
             self.i_info.setText(info)
         finally:
             self._loading_inspector = False
@@ -1192,7 +1196,7 @@ class CutWindow(QMainWindow):
     # ---- running ffmpeg ----------------------------------------------------------
     def _run(self, args: list[str], label: str, done) -> None:
         self.proc = QProcess(self)
-        dlg = QProgressDialog(label, "Cancel", 0, 1000, self)
+        dlg = QProgressDialog(tr_(label), tr_("Cancel"), 0, 1000, self)
         dlg.setWindowTitle(APP)
         dlg.setWindowModality(Qt.WindowModal)
         dlg.setMinimumDuration(300)
@@ -1218,7 +1222,7 @@ class CutWindow(QMainWindow):
             ok = code == 0 and not dlg.wasCanceled()
             if not ok and not dlg.wasCanceled():
                 tail = "\n".join(buf["err"].decode(errors="replace").strip().splitlines()[-8:])
-                QMessageBox.warning(self, APP, f"ffmpeg could not finish:\n\n{tail}")
+                QMessageBox.warning(self, APP, tr_("ffmpeg could not finish:\n\n{tail}", tail=tail))
             proc.deleteLater()
             done(ok)
 
@@ -1230,11 +1234,11 @@ class CutWindow(QMainWindow):
 
     def export_dialog(self) -> None:
         if not self.prj.clips:
-            QMessageBox.information(self, APP, "Add some clips to the timeline first.")
+            QMessageBox.information(self, APP, tr_("Add some clips to the timeline first."))
             return
         missing = self.prj.missing_media()
         if missing:
-            QMessageBox.warning(self, APP, "These files are missing, so the video cannot be made:\n\n" +
+            QMessageBox.warning(self, APP, tr_("These files are missing, so the video cannot be made:\n\n") +
                                 "\n".join(missing[:10]))
             return
         stem = self.path.stem if self.path else self.untitled
@@ -1248,8 +1252,8 @@ class CutWindow(QMainWindow):
         work = tempfile.mkdtemp(prefix="export-", dir=self.tmp.name)
         args = T.build_command(self.prj, out, d.fmt.currentText(), d.quality.currentText(), title_png,
                                d.res.currentData(), workdir=work)
-        self._run(args, f"Exporting {Path(out).name}…",
-                  lambda ok: self.status(f"Exported {out}", 8000) if ok else self.status("Export stopped"))
+        self._run(args, tr_("Exporting {name}…", name=Path(out).name),
+                  lambda ok: self.status(tr_("Exported {name}", name=out), 8000) if ok else self.status("Export stopped"))
 
     # ---- files -------------------------------------------------------------------
     def new(self) -> None:
@@ -1265,7 +1269,7 @@ class CutWindow(QMainWindow):
             self.changed()
 
     def open(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Open project", str(Path.home() / "Videos"),
+        path, _ = QFileDialog.getOpenFileName(self, tr_("Open project"), str(Path.home() / "Videos"),
                                               "Future Cut project (*.mycut)")
         if not path:
             return
@@ -1280,7 +1284,7 @@ class CutWindow(QMainWindow):
         try:
             self.prj = Project.load(p)
         except (CutError, OSError, TypeError, ValueError) as exc:
-            QMessageBox.warning(self, APP, f"Could not open {p.name}:\n{exc}")
+            QMessageBox.warning(self, APP, tr_("Could not open {name}:\n{exc}", name=p.name, exc=exc))
             return False
         self.path = p
         self.modified = False
@@ -1292,7 +1296,7 @@ class CutWindow(QMainWindow):
         self.refresh()
         missing = self.prj.missing_media()
         if missing:
-            QMessageBox.warning(self, APP, "Some media files could not be found (they may have been moved):\n\n" +
+            QMessageBox.warning(self, APP, tr_("Some media files could not be found (they may have been moved):\n\n") +
                                 "\n".join(missing[:10]))
         return True
 
@@ -1301,7 +1305,7 @@ class CutWindow(QMainWindow):
 
     def save_as(self) -> bool:
         start = str(self.path or Path.home() / "Videos" / (self.untitled + ".mycut"))
-        path, _ = QFileDialog.getSaveFileName(self, "Save project", start, "Future Cut project (*.mycut)")
+        path, _ = QFileDialog.getSaveFileName(self, tr_("Save project"), start, "Future Cut project (*.mycut)")
         if not path:
             return False
         p = Path(path)
@@ -1311,17 +1315,17 @@ class CutWindow(QMainWindow):
         try:
             self.prj.save(p)
         except OSError as exc:
-            QMessageBox.warning(self, APP, f"Could not save {p.name}:\n{exc}")
+            QMessageBox.warning(self, APP, tr_("Could not save {name}:\n{exc}", name=p.name, exc=exc))
             return False
         self.path = p
         self.modified = False
         self._title()
-        self.status(f"Saved {p}")
+        self.status(tr_("Saved {x}", x=p))
         return True
 
     def closeEvent(self, e) -> None:
         if self.modified:
-            r = QMessageBox.question(self, APP, f"Save changes to {self.path.name if self.path else self.untitled}?",
+            r = QMessageBox.question(self, APP, tr_("Save changes to {x}?", x=self.path.name if self.path else self.untitled),
                                      QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
             if r == QMessageBox.Cancel or (r == QMessageBox.Save and not self.save()):
                 e.ignore()

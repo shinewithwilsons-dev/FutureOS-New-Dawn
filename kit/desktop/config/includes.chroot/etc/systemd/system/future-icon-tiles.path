@@ -1,0 +1,9 @@
+[Unit]
+Description=Future Glass: notice when apps are installed or removed
+
+[Path]
+PathChanged=/usr/share/applications
+PathChanged=/var/lib/flatpak/exports/share/applications
+
+[Install]
+WantedBy=multi-user.target

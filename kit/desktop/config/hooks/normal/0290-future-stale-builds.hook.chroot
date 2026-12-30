@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# Leftover build/ and egg-info folders make pip install old code (0.6.6: Control Centre lost its Screen page).
+# Clear them before the first app is installed (0300).
+set -e
+rm -rf /opt/future-*/build /opt/future-*/*.egg-info

@@ -1,0 +1,4 @@
+Explanation: task-kde-desktop recommends LibreOffice; FutureOS New Dawn has its own office apps (only while building)
+Package: libreoffice* ure uno-libs-private python3-uno libuno-*
+Pin: release *
+Pin-Priority: -1

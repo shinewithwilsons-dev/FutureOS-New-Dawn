@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Turn lists/blocklist.txt into the extension's rule files (Chromium declarativeNetRequest) and company map.
 
 python3 lists/build.py   ->   extension/rules/{ads,trackers,social,protect}.json and extension/companies.json

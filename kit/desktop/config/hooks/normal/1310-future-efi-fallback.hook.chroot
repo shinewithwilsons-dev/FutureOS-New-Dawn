@@ -1,5 +1,6 @@
 #!/bin/sh
-# Future OS 0.6.2: the installer adds a boot fallback right after it installs GRUB
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.6.2: the installer adds a boot fallback right after it installs GRUB
 # (0.6.1 test: after the PC lost its boot entry, it stopped at a "grub>" prompt).
 set -e
 C=/etc/calamares/settings.conf
@@ -12,7 +13,7 @@ grep -q '^  - bootloader$' $C
 sed -i 's/^  - bootloader$/  - bootloader\n  - shellprocess@efi-fallback/' $C
 cat >> $C <<'CONF'
 
-# Future OS: named shellprocess step used in the sequence above
+# FutureOS New Dawn: named shellprocess step used in the sequence above
 instances:
 - id: efi-fallback
   module: shellprocess

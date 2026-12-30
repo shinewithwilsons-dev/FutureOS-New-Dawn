@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Id": "future-orb",
+        "Name": "Future Orb position",
+        "Description": "Puts the Orb near the bottom right corner and opens its panel beside it",
+        "License": "GPL-3.0",
+        "Version": "1.4",
+        "EnabledByDefault": true
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

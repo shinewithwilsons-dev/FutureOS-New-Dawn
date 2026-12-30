@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# live-build configuration for Future OS
+# live-build configuration for FutureOS New Dawn
 set -euo pipefail
 lb config noauto \
   --distribution trixie \
@@ -9,10 +9,10 @@ lb config noauto \
   --bootloaders "grub-efi,syslinux" \
   --debian-installer live \
   --debian-installer-gui true \
-  --iso-application "Future OS" \
-  --iso-publisher "Future OS Project" \
+  --iso-application "FutureOS New Dawn" \
+  --iso-publisher "Toparma Ltd" \
   --iso-volume "FutureOS" \
-  --image-name future-os \
+  --image-name futureos-new-dawn \
   --security true \
   --updates true \
   --memtest none \

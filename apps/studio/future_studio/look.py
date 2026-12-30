@@ -1,9 +1,10 @@
-"""The shared Future OS look (from Future Welcome's theme), with a safe fallback when it is not installed."""
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+"""The shared FutureOS New Dawn look (from Future Welcome's theme), with a safe fallback when it is not installed."""
 from __future__ import annotations
 
 try:
     from future_welcome import theme
-except ImportError:          # app used on its own, outside Future OS
+except ImportError:          # app used on its own, outside FutureOS New Dawn
     theme = None
 
 SUNRISE = "#f26b3a"

@@ -1,24 +1,25 @@
 ---
+# Future Glass, light. futureos-dark is the same in dark; /usr/libexec/future-installer chooses.
 componentName:   futureos
-welcomeStyleCalamares: true
-welcomeExpandingLogo: true
+welcomeStyleCalamares: false
+welcomeExpandingLogo: false
 windowExpanding: normal
-windowSize: 900px,620px
+windowSize: 960px,660px
 windowPlacement: center
 strings:
-    productName:         Future OS
-    shortProductName:    Future OS
-    version:             0.6.2
-    shortVersion:        0.6.2
-    versionedName:       Future OS 0.6.2
-    shortVersionedName:  Future OS 0.6.2
-    bootloaderEntryName: Future OS
+    productName:         FutureOS New Dawn
+    shortProductName:    FutureOS New Dawn
+    version:             0.7.1
+    shortVersion:        0.7.1
+    versionedName:       FutureOS New Dawn 0.7.1
+    shortVersionedName:  FutureOS New Dawn 0.7.1
+    bootloaderEntryName: FutureOS New Dawn
     productUrl:          ""
     supportUrl:          ""
     knownIssuesUrl:      ""
     releaseNotesUrl:     ""
     donateUrl:           ""
-sidebar: widget
+sidebar: qml,left
 navigation: widget
 images:
     productLogo:         "logo.png"
@@ -27,7 +28,7 @@ images:
 slideshow:               "show.qml"
 slideshowAPI: 2
 style:
-   SidebarBackground:        "#141a3a"
-   SidebarText:              "#f0f4ff"
-   SidebarTextCurrent:       "#ffffff"
-   SidebarBackgroundCurrent: "#f26b3a"
+   SidebarBackground:        "#eef1f6"
+   SidebarText:              "#20262f"
+   SidebarTextCurrent:       "#20262f"
+   SidebarBackgroundCurrent: "#c2410c"

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Future OS 0.5: packages from control.list (plus the X11 libraries pip Qt needs for its xcb plugin), installed here because control.list arrived after this build read its package lists.
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.5: packages from control.list (plus the X11 libraries pip Qt needs for its xcb plugin), installed here because control.list arrived after this build read its package lists.
 # Harmless when the list was already used: apt sees them installed.
 set -e
 apt-get install -y --no-install-recommends rsync snapper btrfs-progs wireplumber libnotify-bin \

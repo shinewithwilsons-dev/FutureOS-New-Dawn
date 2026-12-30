@@ -1,0 +1,48 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.6.9: Ultron Chat, a full window for talking with Ultron.
+# It lives in the Orb's Python (0700, 1690), because it shares the speech engine and the AI settings.
+set -e
+PY=/opt/future-pilot/venv/bin
+"$PY/pip" install --no-cache-dir --no-deps /opt/future-welcome /opt/future-chat
+ln -sf "$PY/future-ultron-chat" /usr/local/bin/future-ultron-chat
+# checks
+command -v pdftotext >/dev/null || { echo "1710: pdftotext is missing (poppler-utils)" >&2; exit 1; }
+test -f /usr/share/icons/hicolor/scalable/apps/future-chat.svg
+if command -v desktop-file-validate >/dev/null; then desktop-file-validate /usr/share/applications/future-ultron-chat.desktop; fi
+# Create draws charts with matplotlib, in the closed box (bubblewrap). Its list of fonts takes ten seconds to make: do it once, here.
+/opt/future-apps/venv/bin/pip install --no-cache-dir -q "matplotlib==3.10.9"
+F=/usr/share/future-chat/fonts; mkdir -p $F
+MPLBACKEND=Agg MPLCONFIGDIR=$F /opt/future-apps/venv/bin/python -c "import matplotlib.pyplot as p; p.plot([1, 2]); p.savefig('/dev/null', format='png')"
+chmod -R a+rX $F; ls $F/fontlist*.json >/dev/null
+test -x /usr/bin/bwrap
+for c in wl-copy wl-paste clamdscan git notify-send systemctl; do command -v $c >/dev/null || { echo "1710: Ultron Chat's tools need $c" >&2; exit 1; }; done
+/usr/bin/python3 -I -c 'import gi; gi.require_version("Secret", "1"); from gi.repository import Secret' || { echo "1710: no way to the password store" >&2; exit 1; }
+C=$(mktemp -d /tmp/chat.XXXX)
+cd $C
+HOME=$C XDG_CONFIG_HOME=$C XDG_DATA_HOME=$C QT_QPA_PLATFORM=offscreen "$PY/python" - <<'PY'
+import threading
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
+QApplication.setAttribute(Qt.AA_ShareOpenGLContexts)
+app = QApplication([])
+from PySide6 import QtWebEngineWidgets                  # noqa: F401 - the page preview
+from future_chat import app as A, aloud, approve, speech
+assert A.theme is not None, "the shared look is missing"
+assert speech.available(), "the speech parts are missing"
+w = A.Window(choices=list)
+w.show()
+assert not w.grab().isNull() and not w.talk_button.isHidden()
+r = approve.Rules(".").describe("1", "shell", {"command": "sudo rm -rf /"})
+assert r.kind == "run" and not r.may_always
+stop = threading.Event(); stop.set()
+assert r.wait(stop) == approve.NO
+found, bad = w.found_skills(), A.tooling.skills.find()[1]
+assert len(found) == 5 and not bad, (found, bad)
+import os
+os.makedirs("project"); assert w.open_code(os.path.abspath("project")) and w.code_view.tabs.count() == 5
+w.leave()
+print("1710: Ultron Chat works")
+PY
+cd /
+rm -rf "$C"

@@ -4,17 +4,25 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "future-orb"
-version = "0.4.1"
-description = "Future OS desktop orb: a floating button that talks to your local Ultron assistant"
+version = "0.6.7"
+description = "FutureOS New Dawn desktop orb: a floating button that talks to your local Ultron assistant"
 requires-python = ">=3.11"
 license = {text = "GPL-3.0-or-later"}
 dependencies = ["PySide6>=6.5"]
+
+[project.optional-dependencies]
+# 2.x dropped the Piper voice reader, so stay on 1.x
+voice = ["sherpa-onnx>=1.13,<2", "numpy"]
 
 [project.gui-scripts]
 future-orb = "future_orb.app:main"
 
 [project.scripts]
 future-ai = "future_orb.aiconfig:main"
+future-voice = "future_orb.voice:main"
 
 [tool.setuptools.packages.find]
 include = ["future_orb*"]
+
+[tool.setuptools.package-data]
+future_orb = ["fonts/*"]

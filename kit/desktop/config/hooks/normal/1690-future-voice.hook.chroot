@@ -1,0 +1,112 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# Ultron (Future Orb 0.6): speech library and files, the command screen, and their shortcuts.
+# Needs pulseaudio-utils (parec, pacat), curl, bzip2. Runs after 0700, which installs the Orb.
+set -e
+PY=/opt/future-pilot/venv/bin
+# 2.x dropped the Piper voice reader: stay on 1.x
+"$PY/pip" install --no-cache-dir "sherpa-onnx==1.13.8" numpy
+# The command screen's Antivirus page uses Future Shield's own scanner and checks
+"$PY/pip" install --no-cache-dir /opt/future-shield
+ln -sf "$PY/future-voice" /usr/local/bin/future-voice
+
+D=/opt/future-voice
+T=$(mktemp -d)
+cd "$T"
+URL=https://github.com/k2-fsa/sherpa-onnx/releases/download
+for f in asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2 asr-models/silero_vad.onnx \
+         tts-models/vits-piper-en_GB-cori-medium.tar.bz2 tts-models/vits-piper-en_US-norman-medium.tar.bz2; do
+  curl -fsSL --retry 5 --retry-all-errors -O "$URL/$f"
+done
+sha256sum -c <<SUMS
+d5fe6ec4334fef36255b2a4010412cad4c007e33103fec62fb5d17cad88086f2  sherpa-onnx-moonshine-tiny-en-int8.tar.bz2
+9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6  silero_vad.onnx
+49c9a5361bbdd95d7ca9687c4de11e5908481f65e7c7c368960df79949fdac2b  vits-piper-en_GB-cori-medium.tar.bz2
+1f32065d480abe9abc7c7f91442125d0b34c1cc065d1e600466cac408eabf3b8  vits-piper-en_US-norman-medium.tar.bz2
+SUMS
+for f in *.tar.bz2; do tar xjf "$f" --no-same-owner; done
+mkdir -p "$D/listen" "$D/vad"
+S=sherpa-onnx-moonshine-tiny-en-int8
+for f in preprocess.onnx encode.int8.onnx uncached_decode.int8.onnx cached_decode.int8.onnx tokens.txt LICENSE; do
+  cp "$S/$f" "$D/listen/"
+done
+cp silero_vad.onnx "$D/vad/"
+# Both voices were trained from scratch on public-domain LibriVox recordings, so they can ship with FutureOS New Dawn.
+for v in en_GB-cori en_US-norman; do
+  n=${v#*-}
+  mkdir -p "$D/voices/$n"
+  cp "vits-piper-$v-medium/$v-medium.onnx" "$D/voices/$n/voice.onnx"
+  cp "vits-piper-$v-medium/tokens.txt" "vits-piper-$v-medium/MODEL_CARD" "$D/voices/$n/"
+done
+cp -r vits-piper-en_GB-cori-medium/espeak-ng-data "$D/"
+chmod -R a+rX,go-w "$D"
+cd /
+rm -rf "$T"
+
+cat > /usr/share/applications/future-orb-talk.desktop <<DESK
+[Desktop Entry]
+Type=Application
+Name=Talk to Ultron
+Comment=Speak to your assistant and hear the answer
+Exec=future-orb --talk
+Icon=future-voice
+Categories=Utility;
+Keywords=voice;speak;speech;microphone;ultron;assistant;
+X-KDE-Shortcuts=Meta+Shift+Space
+DESK
+cat > /usr/share/applications/future-command-screen.desktop <<DESK
+[Desktop Entry]
+Type=Application
+Name=Ultron Command Screen
+Comment=Ultron, your PC and its protection on one full screen
+Exec=future-orb --hud
+Icon=future-command
+Categories=Utility;System;
+Keywords=ultron;assistant;dashboard;system;antivirus;tasks;hud;
+X-KDE-Shortcuts=Meta+U
+DESK
+
+# Build check: make speech, then hear it back through the real engine (no sound card needed).
+command -v parec pacat
+C=$(mktemp -d)
+HOME=$C XDG_CONFIG_HOME=$C "$PY/python" - "$C" <<'PY'
+import json, os, subprocess, sys
+import numpy as np
+from future_orb import voiceconf
+from future_orb.voice import Models
+assert voiceconf.available() and set(voiceconf.voices()) == set(voiceconf.VOICES)
+rate, pcm = Models().speak("Open the browser and turn the volume down.")
+x = np.frombuffer(pcm, "<i2").astype("float32")
+n = int(len(x) * 16000 / rate)
+clip = sys.argv[1] + "/q.raw"
+with open(clip, "wb") as f:
+    f.write(bytes(16000) + np.interp(np.arange(n) * rate / 16000, np.arange(len(x)), x).astype("<i2").tobytes() + bytes(48000))
+e = subprocess.run([sys.executable, "-m", "future_orb.voice", "status"], capture_output=True, text=True)
+assert "installed: True" in e.stdout, e.stdout
+p = subprocess.Popen([sys.executable, "-m", "future_orb.voice", "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                     text=True, env={**os.environ, "FUTURE_VOICE_RECORD": "cat " + clip})
+p.stdin.write('{"cmd": "listen", "turn": 1}\n'); p.stdin.flush()
+for line in p.stdout:
+    m = json.loads(line)
+    if m["event"] in ("heard", "silence", "error"):
+        break
+p.stdin.close(); p.wait(10)
+assert m["event"] == "heard" and "volume down" in m["text"].lower(), m
+print("Ultron voice build check passed:", m["text"])
+PY
+HOME=$C XDG_CONFIG_HOME=$C XDG_DATA_HOME=$C/d QT_QPA_PLATFORM=offscreen "$PY/python" - <<'PY'
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from future_orb import app as A, hud, hudpages
+assert hudpages.checks is not None, "Future Shield is missing from the Orb's Python"
+assert hud.family() == "Oxanium", hud.family()
+o = A.Orb()
+o.command_screen()
+for page in ("system", "security", "tasks", "chat", "home"):
+    o.hud.go(page)
+    assert not o.hud.grab().isNull()
+o.hud.close()
+o.panel.shut_down()
+print("Ultron command screen build check passed")
+PY
+rm -rf "$C"

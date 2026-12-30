@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 import sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 out = sys.argv[1]
@@ -29,7 +30,7 @@ def make(w, h, name, tagline=True, top=False):
         hw = int(lr * dw)
         d.rounded_rectangle([cx - hw, yy, cx + hw, yy + max(2, lr // 8)], radius=lr // 16, fill=col)
     f = ImageFont.truetype(B, int(h * 0.075))
-    text = "Future OS"
+    text = "FutureOS New Dawn"
     tw = d.textlength(text, font=f)
     d.text((cx - tw / 2, int(h * (0.53 + k))), text, font=f, fill=(240, 244, 255))
     if tagline:
@@ -62,7 +63,7 @@ def banner(w, h, name):
         hw = int(lr * dw)
         d.rectangle([cx - hw, yy, cx + hw, yy + max(2, lr // 8)], fill=col)
     f = ImageFont.truetype(B, int(h * 0.42))
-    d.text((int(h * 1.45), int(h * 0.22)), "Future OS", font=f, fill=(240, 244, 255))
+    d.text((int(h * 1.45), int(h * 0.22)), "FutureOS New Dawn", font=f, fill=(240, 244, 255))
     f2 = ImageFont.truetype(R, int(h * 0.22))
     d.text((w - int(h * 0.3) - d.textlength("Installer", font=f2), int(h * 0.40)), "Installer", font=f2, fill=(160, 175, 210))
     img.save(f"{out}/{name}")

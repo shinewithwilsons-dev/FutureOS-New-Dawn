@@ -1,6 +1,6 @@
 # Future Studio 0.9: Photo, Vector, Cut, PDF, Layout, Sound, Motion and Design
 
-Future Photo is Future OS's own layered photo and picture editor (`future-photo`). It is the first app of
+Future Photo is FutureOS New Dawn's own layered photo and picture editor (`future-photo`). It is the first app of
 Future Studio, the creative suite. GIMP, Krita and darktable stay installed for advanced work.
 
 ## What it does
@@ -37,8 +37,6 @@ Future Studio, the creative suite. GIMP, Krita and darktable stay installed for 
   fills a selection from its surroundings.
 - New adjustments: Levels, Curves, Exposure, Photo Filter.
 - Uses OpenCV for Select Subject, Quick selection and healing (simpler built-in fallbacks if it is missing).
-
-![Future Photo layers](screenshot-photo-layers.png)
 
 ## .myphoto format
 A ZIP archive: `mimetype` (application/x-future-myphoto, stored first), `meta.json`, `stack.json`
@@ -115,8 +113,6 @@ tracks, and audio waveforms on the timeline.
 Read, mark up, sign, fill in and rearrange PDF files (`future-pdf`, `future_studio/pdf.py`, engine in
 `future_studio/pdfcore.py`). Built on QtPdf for showing pages, pypdf for the file and reportlab for drawn text.
 
-![Future PDF](screenshot-pdf-saved.png)
-
 ## What it does
 - Pages with thumbnails, fit width, zoom (Ctrl+wheel), find text with page results.
 - Highlight and sticky notes, saved as real PDF annotations that other PDF apps can edit or remove.
@@ -146,8 +142,6 @@ Page layout for brochures, magazines, flyers, posters and business cards (`futur
 `future_studio/layout.py`, model and renderer in `future_studio/layoutdoc.py`). Saves `.mylayout` (ZIP: `mimetype`,
 `layout.json`, `stories/*.html`, `media/*`).
 
-![Future Layout](screenshot-layout.png)
-
 ## What it does
 - Templates: flyer, tri-fold brochure, magazine (facing pages), poster, business card, blank. Page setup for size,
   margins, columns, gutter, bleed and facing pages.
@@ -171,8 +165,6 @@ Page layout for brochures, magazines, flyers, posters and business cards (`futur
 Record, edit and mix sound on tracks: podcasts, voice-overs, music (`future-sound`, `future_studio/sound.py`,
 engine in `future_studio/audiocore.py`). Saves `.mysound` (ZIP: `mimetype`, `session.json`, `media/*.flac`).
 Opens anything ffmpeg can read, including the sound from videos.
-
-![Future Sound](screenshot-sound.png)
 
 ## What it does
 - Tracks with volume, pan, mute and solo; clips you drag by their top bar (also between tracks), trim at the edges,
@@ -199,8 +191,6 @@ Opens anything ffmpeg can read, including the sound from videos.
 Animated titles and motion graphics (`future-motion`, `future_studio/motion.py`, model in
 `future_studio/motiondoc.py`). Saves `.mymotion` (ZIP: `mimetype`, `motion.json`, `media/<key>` pictures).
 
-![Future Motion](screenshot-motion.png)
-
 ## What it does
 - Start from a template: title card, lower third (transparent), logo reveal, countdown, square social post, or blank.
 - Layers: text, rectangle, ellipse, star, picture and solid colour, with gradient fill, outline, rounded corners
@@ -223,8 +213,6 @@ Animated titles and motion graphics (`future-motion`, `future_studio/motion.py`,
 Screens for apps and websites, reusable components and clickable prototypes (`future-design`,
 `future_studio/design.py`, model in `future_studio/designdoc.py`). Saves `.mydesign` (ZIP: `mimetype`,
 `design.json`, `media/<key>` pictures).
-
-![Future Design](screenshot-design.png)
 
 ## What it does
 - Start from a phone app (sign-in, home and details screens already linked), a 2-page website, or a blank phone or

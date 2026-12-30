@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.6.8: Future Copy, the fast copier behind Paste in the file manager (switch: Control Centre > System tools).
+# futurecopy.so is the add-on that Dolphin loads. Build it again when Dolphin or KDE Frameworks moves to a new major
+# version: if it does not find what it needs it does nothing, and Dolphin copies the normal way.
+set -e
+S=/usr/lib/x86_64-linux-gnu/qt6/plugins/kf6/overlayicon/futurecopy.so
+chown root:root /usr/local/bin/future-copy $S; chmod 755 /usr/local/bin/future-copy; chmod 644 $S
+ln -sf future-copy /usr/local/bin/future-copy-window
+# checks
+for f in /usr/local/bin/future-copy $S; do
+  if ldd $f | grep "not found"; then echo "1698: $f misses a library" >&2; exit 1; fi; done
+T=$(mktemp -d); mkdir $T/a $T/b; head -c 3000000 /dev/urandom > $T/a/one; echo two > $T/a/two
+/usr/local/bin/future-copy $T/a $T/b >/dev/null
+diff -r $T/a $T/b/a; rm -rf $T
+/opt/future-apps/venv/bin/python -c "from future_control import system as S; assert S.future_copy_on()"
+echo "1698: Future Copy works"

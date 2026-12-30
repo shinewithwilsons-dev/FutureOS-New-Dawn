@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Office hub: one window that opens every Future Office app."""
 from __future__ import annotations
 
@@ -12,10 +13,11 @@ from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton,
                                QVBoxLayout, QWidget)
+from .i18n import tr
 
 ACCENT = "#f26b3a"
 
-# key, name, letter, colour, description, own command, interim fallback (LibreOffice)
+# key, name, letter, colour, description, own command, other command
 APPS = [
     ("write", "Future Write", "W", "#2f5496", "Documents, letters and reports",
      [sys.executable, "-m", "future_office.writer"], None),
@@ -33,6 +35,10 @@ APPS = [
      [sys.executable, "-m", "future_office.planner"], None),
     ("archive", "Future Archive", "Z", "#5d4037", "Zip and unzip files",
      ["future-archive-gui"], None),
+    ("data", "Future Data", "B", "#0f7a80", "Lists and records: tables, forms and searches",
+     [sys.executable, "-m", "future_office.data"], None),
+    ("calculator", "Future Calculator", "=", "#5a5f73", "Sums, science, units and graphs",
+     [sys.executable, "-m", "future_office.calc"], None),
 ]
 
 
@@ -53,9 +59,9 @@ class Tile(QPushButton):
         badge.setFixedSize(52, 52)
         badge.setAlignment(Qt.AlignCenter)
         badge.setStyleSheet(f"background:{colour}; color:white; font-size:26px; font-weight:bold; border-radius:10px;")
-        title = QLabel(name)
+        title = QLabel(tr(name))
         title.setStyleSheet(f"font-size:15px; font-weight:bold; color:{c['ink']};")
-        sub = QLabel(desc if ready else desc + "\nopens LibreOffice for now")
+        sub = QLabel(tr(desc))
         sub.setWordWrap(True)
         sub.setStyleSheet(f"color:{c['muted']}; font-size:11px;")
         for w in (badge, title, sub):
@@ -68,7 +74,7 @@ class Tile(QPushButton):
 class Hub(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("Future Office")
+        self.setWindowTitle(tr("Future Office"))
         self.settings = QSettings("Future OS", "Future Office")
         c = _look.colours()
         root = QWidget()
@@ -80,9 +86,9 @@ class Hub(QMainWindow):
         head.setStyleSheet(f"background:{c['accent']};")
         hl = QHBoxLayout(head)
         hl.setContentsMargins(24, 14, 24, 14)
-        t = QLabel("Future Office")
+        t = QLabel(tr("Future Office"))
         t.setStyleSheet("color:white; font-size:24px; font-weight:bold;")
-        hello = QLabel(f"Good to see you, {os.environ.get('USER', 'friend').capitalize()}")
+        hello = QLabel(tr("Good to see you, {x}", x=os.environ.get('USER', 'friend').capitalize()))
         hello.setStyleSheet("color:rgba(255,255,255,0.85); font-size:13px;")
         hl.addWidget(t); hl.addStretch(); hl.addWidget(hello)
         v.addWidget(head)
@@ -91,7 +97,7 @@ class Hub(QMainWindow):
         body.setContentsMargins(24, 18, 24, 18)
         body.setSpacing(24)
         left = QVBoxLayout()
-        cap = QLabel("Apps")
+        cap = QLabel(tr("Apps"))
         cap.setStyleSheet(f"font-size:16px; font-weight:bold; color:{c['ink']};")
         left.addWidget(cap)
         grid = QGridLayout()
@@ -106,7 +112,7 @@ class Hub(QMainWindow):
         body.addLayout(left, 3)
 
         right = QVBoxLayout()
-        cap2 = QLabel("Recent documents")
+        cap2 = QLabel(tr("Recent documents"))
         cap2.setStyleSheet(f"font-size:16px; font-weight:bold; color:{c['ink']};")
         right.addWidget(cap2)
         self.recent = QListWidget()
@@ -115,8 +121,8 @@ class Hub(QMainWindow):
         self.recent.itemActivated.connect(lambda it: self.open_doc(it.data(Qt.UserRole)))
         right.addWidget(self.recent, 1)
         row = QHBoxLayout()
-        new = QPushButton("New document")
-        opn = QPushButton("Open…")
+        new = QPushButton(tr("New document"))
+        opn = QPushButton(tr("Open…"))
         for b in (new, opn):
             b.setStyleSheet(f"QPushButton {{ background:{c['accent']}; color:white; border:none; border-radius:8px; padding:8px 14px; font-weight:bold; }}")
         new.clicked.connect(lambda: launch(APPS[0][5]))
@@ -139,7 +145,7 @@ class Hub(QMainWindow):
             it.setData(Qt.UserRole, str(p))
             self.recent.addItem(it)
         if not files:
-            it = QListWidgetItem("No documents yet. Click New document to start.")
+            it = QListWidgetItem(tr("No documents yet. Click New document to start."))
             it.setFlags(Qt.NoItemFlags)
             self.recent.addItem(it)
 
@@ -148,12 +154,14 @@ class Hub(QMainWindow):
             return
         if fallback and launch(fallback):
             return
-        QMessageBox.information(self, "Future Office", f"{name} is not installed yet.")
+        QMessageBox.information(self, tr("Future Office"), tr("{name} is not installed yet.", name=name))
 
     def open_doc(self, path: str | None) -> None:
         if path:
             ext = Path(path).suffix.lower()
-            if ext == ".mynotes":
+            if ext in (".mydata", ".odb"):
+                launch(next(a for a in APPS if a[0] == "data")[5], path)
+            elif ext == ".mynotes":
                 launch(APPS[4][5], path)
             elif ext == ".mydraw":
                 launch(APPS[3][5], path)
@@ -165,8 +173,8 @@ class Hub(QMainWindow):
                 launch(APPS[0][5], path)
 
     def browse(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Open", str(Path.home() / "Documents"),
-                                              "Documents (*.mydoc *.mysheet *.myslides *.mydraw *.mynotes *.odt *.docx *.doc *.rtf *.html *.md *.txt *.xlsx *.ods *.csv *.pptx *.odp)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open"), str(Path.home() / "Documents"),
+                                              "Documents (*.mydoc *.mysheet *.myslides *.mydraw *.mynotes *.odt *.docx *.doc *.rtf *.html *.md *.txt *.xlsx *.ods *.xls *.csv *.pptx *.odp *.ppt *.mydata *.odb)")
         if path:
             self.open_doc(path)
 

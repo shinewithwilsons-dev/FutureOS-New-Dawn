@@ -1,0 +1,29 @@
+[package]
+name = "future-copy"
+version = "0.4.1"
+edition = "2021"
+rust-version = "1.85"
+description = "Fast, low-memory file copying for FutureOS New Dawn, with a small window"
+
+[dependencies]
+libc = "0.2"
+# The window. Nothing here is loaded when future-copy runs without one.
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "wayland", "wayland-dlopen", "x11"] }
+softbuffer = { version = "0.4.8", default-features = false, features = ["wayland", "wayland-dlopen", "x11", "x11-dlopen"] }
+cosmic-text = { version = "0.17.0", default-features = false, features = ["std", "swash"] }
+# Screen readers.
+accesskit = "0.25.0"
+accesskit_winit = { version = "0.34.0", default-features = false, features = ["accesskit_unix", "async-io", "rwh_06"] }
+# How far it is, on the desktop's bar. The screen reader part brings this along anyway.
+zbus = { version = "5.13", default-features = false, features = ["async-io", "blocking-api"] }
+# The clipboard.
+wl-clipboard-rs = { version = "0.9.5", features = ["dlopen"] }
+x11-clipboard = "0.9.3"
+x11rb = { version = "0.13", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

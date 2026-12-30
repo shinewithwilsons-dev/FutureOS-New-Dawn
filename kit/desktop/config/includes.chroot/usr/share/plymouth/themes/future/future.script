@@ -1,4 +1,5 @@
-# Future OS boot screen: pulsing sunrise mark, wordmark, Sunrise-coloured progress, disk password prompt.
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn boot screen: pulsing sunrise mark, wordmark, Sunrise-coloured progress, disk password prompt.
 Window.SetBackgroundTopColor(0.04, 0.06, 0.16);
 Window.SetBackgroundBottomColor(0.10, 0.08, 0.24);
 W = Window.GetWidth(); H = Window.GetHeight();

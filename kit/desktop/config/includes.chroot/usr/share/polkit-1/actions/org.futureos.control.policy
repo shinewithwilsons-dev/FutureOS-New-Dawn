@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
-  <vendor>Future OS</vendor>
+  <vendor>Toparma Ltd</vendor>
   <action id="org.futureos.control.helper">
     <description>Change system settings with Future Control Centre</description>
     <message>Future Control Centre needs your password to change system settings, updates or snapshots.</message>

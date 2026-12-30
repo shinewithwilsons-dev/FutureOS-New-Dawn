@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.6.8: real-time protection that watches USB sticks and every folder, and says so honestly.
+#  - future-shield-watch runs one clamonacc for each place (0.6.7: a stick plugged in later was not watched, a disk
+#    mounted inside Home switched Home off, and so did very many folders, while Shield still said "on")
+#  - future-shield-scan lets Shield and Future Archive scan many files without each one being checked again when opened
+set -e
+C=/etc/clamav/clamd.conf
+systemd-sysusers /usr/lib/sysusers.d/future-scan.conf
+chown root:root /usr/libexec/future-shield-watch /usr/libexec/future-shield-scan /usr/lib/future-archive/future-archive-engine
+chmod 755 /usr/libexec/future-shield-watch /usr/lib/future-archive/future-archive-engine
+chmod 4755 /usr/libexec/future-shield-scan
+grep -q '^OnAccessExcludeUname future-scan$' "$C" || echo 'OnAccessExcludeUname future-scan' >> "$C"
+# checks
+getent passwd future-scan >/dev/null || { echo "1696: no user future-scan" >&2; exit 1; }
+[ "$(stat -c '%U:%G %a' /usr/libexec/future-shield-scan)" = "root:root 4755" ] || { echo "1696: wrong rights on the scan helper" >&2; exit 1; }
+grep -q '^OnAccessIncludePath /home$' "$C" && grep -q '^OnAccessIncludePath /media$' "$C" || { echo "1696: Home or /media is not in $C" >&2; exit 1; }
+[ "$(grep -c '^ExecStart=.' /etc/systemd/system/clamonacc.service.d/10-future-watch.conf)" = 1 ] || { echo "1696: drop-in is wrong" >&2; exit 1; }
+/usr/lib/future-archive/future-archive-engine --version >/dev/null || { echo "1696: the archive engine does not run" >&2; exit 1; }
+echo "1696: real-time protection watches Home, USB drives and disks inside Home"

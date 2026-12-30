@@ -1,0 +1,50 @@
+/* Made by tools/installer_art.py: change it there. */
+#mainApp { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #4a2c22, stop:.5 #33222f, stop:1 #18263f); }
+QWidget { color: #f0f3f8; font-size: 10pt; }
+QStackedWidget { background: rgba(26,31,40,150); border: 1px solid rgba(255,255,255,56); border-radius: 18px; }
+QStackedWidget > QWidget, QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }
+QLabel, QCheckBox, QRadioButton { background: transparent; }
+QDialog, QMessageBox { background: #1a1f28; }
+QToolTip { background: #1a1f28; color: #f0f3f8; border: 1px solid rgba(255,255,255,56); border-radius: 8px; padding: 5px; }
+
+QPushButton, QToolButton, QComboBox { background: rgba(58,66,80,190); color: #f0f3f8; border: 1px solid rgba(255,255,255,56); border-radius: 11px; padding: 7px 16px; min-height: 18px; }
+QPushButton:hover, QToolButton:hover, QComboBox:hover { background: rgba(76,86,104,220); border-color: #ff8a5c; }
+QPushButton:pressed, QToolButton:pressed, QPushButton:checked, QToolButton:checked { background: rgba(255,138,92,50); border-color: #ff8a5c; }
+QPushButton:focus, QToolButton:focus, QComboBox:focus { border: 2px solid #ff8a5c; }
+QPushButton:default { background: #ff8a5c; color: #1b130e; border-color: #ff8a5c; font-weight: 600; }
+QPushButton:default:hover { background: #ffa37e; }
+QPushButton:disabled, QToolButton:disabled, QComboBox:disabled { color: #949dab; background: rgba(58,66,80,80); border-color: rgba(255,255,255,24); }
+QComboBox::drop-down { border: 0; width: 26px; }
+QComboBox::down-arrow { image: url(/etc/calamares/branding/futureos-dark/down.png); width: 12px; height: 12px; }
+
+QLineEdit, QSpinBox, QPlainTextEdit, QTextEdit, QTextBrowser { background: rgba(18,22,29,215); color: #f0f3f8; border: 1px solid rgba(255,255,255,56); border-radius: 10px; padding: 6px 9px; selection-background-color: #ff8a5c; selection-color: #1b130e; }
+QLineEdit:focus, QSpinBox:focus, QPlainTextEdit:focus, QTextEdit:focus { border: 2px solid #ff8a5c; }
+QLineEdit:disabled { color: #949dab; background: rgba(58,66,80,80); }
+QListView, QTreeView, QTableView { background: rgba(18,22,29,215); color: #f0f3f8; border: 1px solid rgba(255,255,255,56); border-radius: 12px; padding: 4px; outline: 0; }
+QComboBox QAbstractItemView { background: #1a1f28; color: #f0f3f8; border: 1px solid rgba(255,255,255,56); selection-background-color: #ff8a5c; selection-color: #1b130e; }
+QListView::item, QTreeView::item { padding: 5px; border-radius: 7px; }
+QListView::item:hover, QTreeView::item:hover { background: rgba(255,138,92,50); }
+QListView::item:selected, QTreeView::item:selected { background: #ff8a5c; color: #1b130e; }
+QHeaderView::section { background: rgba(58,66,80,190); color: #f0f3f8; border: 0; border-bottom: 1px solid rgba(255,255,255,56); padding: 6px; }
+
+QCheckBox::indicator, QRadioButton::indicator { width: 17px; height: 17px; border: 2px solid #8b95a5; background: rgba(18,22,29,215); }
+QCheckBox::indicator { border-radius: 6px; }
+QRadioButton::indicator { border-radius: 10px; }
+QCheckBox::indicator:hover, QRadioButton::indicator:hover, QCheckBox::indicator:focus, QRadioButton::indicator:focus { border-color: #ff8a5c; }
+QCheckBox::indicator:checked { background: #ff8a5c; border-color: #ff8a5c; image: url(/etc/calamares/branding/futureos-dark/tick.png); }
+QRadioButton::indicator:checked { border-color: #ff8a5c; background: qradialgradient(cx:.5, cy:.5, radius:.5, fx:.5, fy:.5, stop:0 #ff8a5c, stop:.55 #ff8a5c, stop:.62 rgba(18,22,29,215), stop:1 rgba(18,22,29,215)); }
+QCheckBox:disabled, QRadioButton:disabled { color: #949dab; }
+
+QGroupBox { background: rgba(26,31,40,150); border: 1px solid rgba(255,255,255,56); border-radius: 14px; margin-top: 12px; padding: 12px; }
+QGroupBox::title { subcontrol-origin: margin; left: 14px; padding: 0 4px; }
+QTabWidget::pane { border: 0; background: transparent; }
+QProgressBar { background: rgba(58,66,80,190); color: #f0f3f8; border: 1px solid rgba(255,255,255,56); border-radius: 9px; min-height: 18px; text-align: center; }
+QProgressBar::chunk { background: #b4502a; border-radius: 8px; }
+QScrollBar:vertical { background: transparent; width: 11px; margin: 2px; }
+QScrollBar:horizontal { background: transparent; height: 11px; margin: 2px; }
+QScrollBar::handle { background: #8b95a5; border-radius: 4px; min-height: 28px; min-width: 28px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+PartitionLabelsView { background: #dde3ec; border-radius: 9px; }
+Calamares--Widgets--PrettyRadioButton QRadioButton { background: #dde3ec; border-radius: 12px; padding: 3px 5px; }
+Calamares--Widgets--PrettyRadioButton QRadioButton::indicator { background: #ffffff; border-color: #5b6573; }
+Calamares--Widgets--PrettyRadioButton QRadioButton::indicator:checked { border-color: #c2410c; background: qradialgradient(cx:.5, cy:.5, radius:.5, fx:.5, fy:.5, stop:0 #c2410c, stop:.55 #c2410c, stop:.62 #ffffff, stop:1 #ffffff); }

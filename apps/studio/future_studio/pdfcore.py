@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future PDF engine: page tools, notes, highlights, text, signatures, forms and passwords.
 
 Built on pypdf (BSD) for the file and reportlab (BSD) for drawn content. All positions are in
@@ -17,6 +18,7 @@ from pathlib import Path
 from pypdf import PdfReader, PdfWriter
 from pypdf.annotations import Highlight, Text
 from pypdf.generic import ArrayObject, FloatObject, NameObject, TextStringObject
+from future_lang import tr
 
 try:   # PyMuPDF (AGPL-3.0): true redaction, editing existing text, OCR fallback
     import pymupdf
@@ -38,10 +40,10 @@ def open_pdf(path: str | Path, password: str = "") -> PdfReader:
     try:
         r = PdfReader(str(path))
     except Exception as e:  # pypdf raises many kinds
-        raise PdfError(f"This file could not be opened as a PDF ({e}).") from e
+        raise PdfError(tr("This file could not be opened as a PDF ({x}).", x=e)) from e
     if r.is_encrypted:
         if not password or not r.decrypt(password):
-            raise PdfError("This PDF is locked with a password.")
+            raise PdfError(tr("This PDF is locked with a password."))
     return r
 
 
@@ -109,7 +111,7 @@ def _write(w: PdfWriter, out: str | Path) -> Path:
         tmp.replace(out)
     except OSError as e:
         tmp.unlink(missing_ok=True)
-        raise PdfError(f"Could not save {out.name}: {e.strerror or e}") from e
+        raise PdfError(tr("Could not save {out_name}: {strerror_or}", out_name=out.name, strerror_or=e.strerror or e)) from e
     return out
 
 
@@ -133,19 +135,19 @@ def parse_ranges(text: str, count: int) -> list[int]:
         else:
             raise PdfError(f"'{part}' is not a page number or range (use e.g. 1-3, 5).")
         if a < 1 or b > count or a > b:
-            raise PdfError(f"Pages {part} are outside 1-{count}.")
+            raise PdfError(tr("Pages {part} are outside 1-{count}.", part=part, count=count))
         for n in range(a, b + 1):
             if n - 1 not in pages:
                 pages.append(n - 1)
     if not pages:
-        raise PdfError("No pages chosen.")
+        raise PdfError(tr("No pages chosen."))
     return pages
 
 
 # ---- page tools ----------------------------------------------------------------------------
 def merge(files: list[str | Path], out: str | Path) -> Path:
     if not files:
-        raise PdfError("Choose at least one PDF to combine.")
+        raise PdfError(tr("Choose at least one PDF to combine."))
     w = PdfWriter()
     for f in files:
         w.append(open_pdf(f))
@@ -328,7 +330,7 @@ def apply_marks(path: str | Path, marks: list[Mark], out: str | Path, password: 
     by_page: dict[int, list[Mark]] = {}
     for m in marks:
         if not 0 <= m.page < len(w.pages):
-            raise PdfError(f"Page {m.page + 1} does not exist.")
+            raise PdfError(tr("Page {m_page_1} does not exist.", m_page_1=m.page + 1))
         by_page.setdefault(m.page, []).append(m)
     for i, ms in by_page.items():
         page = w.pages[i]
@@ -346,7 +348,7 @@ def apply_marks(path: str | Path, marks: list[Mark], out: str | Path, password: 
 # ---- true redaction and editing the page's own text (PyMuPDF) -----------------------------
 def _need_mupdf() -> None:
     if pymupdf is None:
-        raise PdfError("Redaction and text editing need PyMuPDF (python package 'pymupdf').")
+        raise PdfError(tr("Redaction and text editing need PyMuPDF (python package 'pymupdf')."))
 
 
 def _fz_open(path, password: str = ""):
@@ -354,9 +356,9 @@ def _fz_open(path, password: str = ""):
     try:
         doc = pymupdf.open(str(path))
     except Exception as e:
-        raise PdfError(f"This file could not be opened as a PDF ({e}).") from e
+        raise PdfError(tr("This file could not be opened as a PDF ({x}).", x=e)) from e
     if doc.needs_pass and not doc.authenticate(password):
-        raise PdfError("This PDF is locked with a password.")
+        raise PdfError(tr("This PDF is locked with a password."))
     return doc
 
 
@@ -419,7 +421,7 @@ def _apply_deep(path, marks: list[Mark], out, password: str = "") -> None:
         by_page: dict[int, list[Mark]] = {}
         for m in marks:
             if not 0 <= m.page < doc.page_count:
-                raise PdfError(f"Page {m.page + 1} does not exist.")
+                raise PdfError(tr("Page {m_page_1} does not exist.", m_page_1=m.page + 1))
             by_page.setdefault(m.page, []).append(m)
         for i, ms in by_page.items():
             pg = doc[i]
@@ -437,7 +439,7 @@ def _apply_deep(path, marks: list[Mark], out, password: str = "") -> None:
     except PdfError:
         raise
     except Exception as e:
-        raise PdfError(f"Could not change the page ({e}).") from e
+        raise PdfError(tr("Could not change the page ({x}).", x=e)) from e
     finally:
         doc.close()
 
@@ -461,7 +463,7 @@ def _write_text(pg, m: Mark) -> None:
         if pg.insert_textbox(box, m.text, fontsize=size, fontname=fontname, color=colour, rotate=rotate) >= 0:
             return
         size *= 0.92
-    raise PdfError("The new text does not fit there. Make it shorter or the box bigger.")
+    raise PdfError(tr("The new text does not fit there. Make it shorter or the box bigger."))
 
 
 def redaction_check(path: str | Path, mark: Mark, password: str = "") -> str:
@@ -503,7 +505,7 @@ def ocr(path: str | Path, out: str | Path, language: str = "eng", password: str 
             # anything else (broken install, odd file): fall back to PyMuPDF + Tesseract below
         _need_mupdf()
         if not shutil.which("tesseract"):
-            raise PdfError("Reading scanned text needs Tesseract (package tesseract-ocr).")
+            raise PdfError(tr("Reading scanned text needs Tesseract (package tesseract-ocr)."))
         doc = pymupdf.open(str(src))
         new = pymupdf.open()
         try:
@@ -588,7 +590,7 @@ def fill_form(path: str | Path, values: dict[str, str], out: str | Path, flatten
 def protect(path: str | Path, out: str | Path, user_password: str, owner_password: str = "",
             allow_print: bool = True, allow_copy: bool = False, password: str = "") -> Path:
     if len(user_password) < 4:
-        raise PdfError("Use a password of at least 4 characters.")
+        raise PdfError(tr("Use a password of at least 4 characters."))
     r = open_pdf(path, password)
     w = _writer_from(r)
     perms = 0xFFFFF0C0   # base bits required by the spec
@@ -638,7 +640,7 @@ def set_info(path: str | Path, out: str | Path, title: str = "", author: str = "
         meta["/Title"] = title
     if author:
         meta["/Author"] = author
-    meta["/Producer"] = "Future PDF (Future OS)"
+    meta["/Producer"] = "Future PDF (FutureOS New Dawn)"
     w.add_metadata(meta)
     return _write(w, out)
 
@@ -647,7 +649,7 @@ def images_to_pdf(images: list[str | Path], out: str | Path) -> Path:
     """Pictures (scans, photos) to one PDF, one picture per page."""
     from PIL import Image
     if not images:
-        raise PdfError("Choose at least one picture.")
+        raise PdfError(tr("Choose at least one picture."))
     pics = []
     for p in images:
         im = Image.open(p)

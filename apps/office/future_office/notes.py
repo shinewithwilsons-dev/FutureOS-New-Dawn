@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
 """Future Notes: a notebook with coloured sections, pages, to-do boxes, tags, pictures and search."""
 from __future__ import annotations
 
@@ -18,6 +19,8 @@ from PySide6.QtWidgets import (QApplication, QColorDialog, QComboBox, QFileDialo
 
 from . import notebook as nbmod
 from .notebook import TAGS, Notebook, NotebookError, Page
+from .page_html import set_html
+from .i18n import tr
 
 ACCENT = "#c2185b"
 BOX, TICK = "\u2610", "\u2611"
@@ -137,15 +140,15 @@ class Notes(QMainWindow):
         self.nb_label.setStyleSheet("font-size:17px; font-weight:600;")
         self.nb_label.setCursor(Qt.PointingHandCursor)
         self.nb_label.mousePressEvent = lambda e: self.notebook_menu()
-        self.search = QLineEdit(placeholderText="Search all pages  (Ctrl+E)")
+        self.search = QLineEdit(placeholderText=tr("Search all pages  (Ctrl+E)"))
         self.search.setFixedWidth(300)
         self.search.setClearButtonEnabled(True)
         self.search.setStyleSheet("QLineEdit { background:white; border:none; border-radius:14px; padding:5px 12px; }")
         self.search.textChanged.connect(self.run_search)
         self.tag_filter = QComboBox()
-        self.tag_filter.addItem("All pages", None)
+        self.tag_filter.addItem(tr("All pages"), None)
         for k, name in TAGS.items():
-            self.tag_filter.addItem(f"{TAG_MARK[k]}  {name}", k)
+            self.tag_filter.addItem(f"{TAG_MARK[k]}  {tr(name)}", k)
         self.tag_filter.currentIndexChanged.connect(lambda: self.run_search(self.search.text()))
         hl.addWidget(logo)
         hl.addWidget(self.nb_label)
@@ -160,7 +163,7 @@ class Notes(QMainWindow):
         side = QFrame(objectName="side")
         sl = QVBoxLayout(side)
         sl.setContentsMargins(0, 8, 0, 8)
-        cap = QLabel("  SECTIONS")
+        cap = QLabel(tr("  SECTIONS"))
         cap.setStyleSheet("color:#8a6a76; font-size:11px; font-weight:bold;")
         self.sections = QListWidget()
         self.sections.setIconSize(QSize(12, 12))
@@ -168,7 +171,7 @@ class Notes(QMainWindow):
         self.sections.setContextMenuPolicy(Qt.CustomContextMenu)
         self.sections.customContextMenuRequested.connect(self.section_menu)
         self.sections.itemDoubleClicked.connect(lambda _: self.rename_section())
-        add_s = QToolButton(objectName="addbtn", text="+  Add section")
+        add_s = QToolButton(objectName="addbtn", text=tr("+  Add section"))
         add_s.clicked.connect(self.add_section)
         sl.addWidget(cap)
         sl.addWidget(self.sections, 1)
@@ -178,13 +181,13 @@ class Notes(QMainWindow):
         pages.setStyleSheet("background:white;")
         pl = QVBoxLayout(pages)
         pl.setContentsMargins(0, 8, 0, 8)
-        self.pages_cap = QLabel("  PAGES")
+        self.pages_cap = QLabel(tr("  PAGES"))
         self.pages_cap.setStyleSheet("color:#8a6a76; font-size:11px; font-weight:bold;")
         self.pages = QListWidget()
         self.pages.currentItemChanged.connect(lambda cur, _prev: self.show_page(cur))
         self.pages.setContextMenuPolicy(Qt.CustomContextMenu)
         self.pages.customContextMenuRequested.connect(self.page_menu)
-        add_p = QToolButton(objectName="addbtn", text="+  Add page")
+        add_p = QToolButton(objectName="addbtn", text=tr("+  Add page"))
         add_p.clicked.connect(self.add_page)
         pl.addWidget(self.pages_cap)
         pl.addWidget(self.pages, 1)
@@ -200,7 +203,7 @@ class Notes(QMainWindow):
         el.addWidget(self.tb)
         top = QVBoxLayout()
         top.setContentsMargins(28, 14, 28, 0)
-        self.title = QLineEdit(objectName="title", placeholderText="Page title")
+        self.title = QLineEdit(objectName="title", placeholderText=tr("Page title"))
         self.title.textEdited.connect(self.title_changed)
         self.stamp = QLabel(objectName="stamp")
         self.tag_row = QLabel()
@@ -219,7 +222,7 @@ class Notes(QMainWindow):
         self.edit.textChanged.connect(self.body_changed)
         self.edit.currentCharFormatChanged.connect(self.sync_format)
         el.addWidget(self.edit, 1)
-        self.empty = QLabel("Add a page to start writing.")
+        self.empty = QLabel(tr("Add a page to start writing."))
         self.empty.setAlignment(Qt.AlignCenter)
         self.empty.setStyleSheet("color:#999; font-size:15px;")
         el.addWidget(self.empty)
@@ -234,12 +237,12 @@ class Notes(QMainWindow):
         self.build_shortcuts()
 
     def act(self, text: str, slot, key=None, checkable=False, tip=None) -> QAction:
-        a = QAction(text, self)
+        a = QAction(tr(text), self)
         a.triggered.connect(slot)
         if key:
             a.setShortcut(QKeySequence(key))
         a.setCheckable(checkable)
-        a.setToolTip(tip or text)
+        a.setToolTip(tr(tip) or tr(text))
         self.tb.addAction(a)
         return a
 
@@ -266,12 +269,12 @@ class Notes(QMainWindow):
         self.act("1. List", lambda: self.make_list(QTextListFormat.ListDecimal), "Ctrl+/", tip="Numbered list")
         self.act(f"{BOX} To do", self.add_box, "Ctrl+1", tip="Add a to-do box (click it to tick)")
         self.tb.addSeparator()
-        tag_btn = QToolButton(text="\u2605 Tag")
+        tag_btn = QToolButton(text=tr("\u2605 Tag"))
         tag_btn.setPopupMode(QToolButton.InstantPopup)
         menu = QMenu(tag_btn)
         self.tag_actions = {}
         for k, name in TAGS.items():
-            a = menu.addAction(f"{TAG_MARK[k]}  {name}")
+            a = menu.addAction(f"{TAG_MARK[k]}  {tr(name)}")
             a.setCheckable(True)
             a.triggered.connect(lambda on, key=k: self.set_tag(key, on))
             self.tag_actions[k] = a
@@ -303,23 +306,25 @@ class Notes(QMainWindow):
                 nb = Notebook.starter()
                 nb.save(path)
             else:
-                raise NotebookError("File not found")
+                raise NotebookError(tr("File not found"))
         except (NotebookError, OSError) as exc:
-            QMessageBox.warning(self, "Future Notes", f"Could not open {path.name}:\n{exc}")
+            QMessageBox.warning(self, tr("Future Notes"), tr("Could not open {name}:\n{exc}", name=path.name, exc=exc))
             return False
         self.nb, self.path = nb, path
         self.settings.setValue("last", str(path))
         self.page = None
         self.nb_label.setText(f"{nb.title}  \u25be")
-        self.setWindowTitle(f"{nb.title} - Future Notes")
+        self.setWindowTitle(tr("{nb_title} - Future Notes", nb_title=nb.title))
         self.fill_sections()
         return True
 
     def notebook_menu(self) -> None:
         m = QMenu(self)
-        m.addAction("New notebook\u2026", self.new_notebook)
-        m.addAction("Open notebook\u2026", self.open_dialog)
-        m.addAction("Rename notebook\u2026", self.rename_notebook)
+        m.addAction(tr("New notebook\u2026"), self.new_notebook)
+        m.addAction(tr("New from template\u2026"), self.new_from_template)
+        m.addAction(tr("Open notebook\u2026"), self.open_dialog)
+        m.addAction(tr("Save as template\u2026"), self.save_template)
+        m.addAction(tr("Rename notebook\u2026"), self.rename_notebook)
         recent = [p for p in (self.settings.value("recent", []) or []) if Path(p).exists() and Path(p) != self.path]
         if recent:
             m.addSeparator()
@@ -332,7 +337,7 @@ class Notes(QMainWindow):
         self.settings.setValue("recent", rec[:8])
 
     def new_notebook(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "New notebook", str(Path.home() / "Documents" / "Notebook.mynotes"),
+        path, _ = QFileDialog.getSaveFileName(self, tr("New notebook"), str(Path.home() / "Documents" / "Notebook.mynotes"),
                                               "Future Notes (*.mynotes)")
         if path:
             path = Path(path if path.endswith(".mynotes") else path + ".mynotes")
@@ -341,17 +346,35 @@ class Notes(QMainWindow):
             self.open_path(path)
             self.remember()
 
+    def new_from_template(self) -> None:
+        from . import gallery
+        t = gallery.choose(self, "notes")
+        if t is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, tr("New notebook"), str(Path.home() / "Documents" / (t.name + ".mynotes")), "Future Notes (*.mynotes)")
+        if path:
+            path = Path(path if path.endswith(".mynotes") else path + ".mynotes")
+            self.flush()
+            t.make(path)
+            self.open_path(path)
+            self.remember()
+
+    def save_template(self) -> None:
+        from . import gallery
+        self.flush()
+        gallery.save_as_template(self, "notes", self.nb.title, self.nb.save)
+
     def open_dialog(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Open notebook", str(self.path.parent), "Future Notes (*.mynotes)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Open notebook"), str(self.path.parent), "Future Notes (*.mynotes)")
         if path and self.open_path(Path(path)):
             self.remember()
 
     def rename_notebook(self) -> None:
-        t, ok = QInputDialog.getText(self, "Rename notebook", "Name:", text=self.nb.title)
+        t, ok = QInputDialog.getText(self, tr("Rename notebook"), tr("Name:"), text=self.nb.title)
         if ok and t.strip():
             self.nb.title = t.strip()
             self.nb_label.setText(f"{self.nb.title}  \u25be")
-            self.setWindowTitle(f"{self.nb.title} - Future Notes")
+            self.setWindowTitle(tr("{nb_title} - Future Notes", nb_title=self.nb.title))
             self.touch()
 
     # ----- sections -----
@@ -376,7 +399,7 @@ class Notes(QMainWindow):
             self.search.blockSignals(True); self.search.clear(); self.search.blockSignals(False)
             self.tag_filter.blockSignals(True); self.tag_filter.setCurrentIndex(0); self.tag_filter.blockSignals(False)
         s = self.current_section()
-        self.pages_cap.setText(f"  {s.title.upper()}" if s else "  PAGES")
+        self.pages_cap.setText(f"  {s.title.upper()}" if s else tr("  PAGES"))
         if s:
             self.pages.setStyleSheet(f"QListWidget::item {{ padding:7px 8px; border-radius:6px; margin:1px 4px; }}"
                                      f"QListWidget::item:selected {{ background:{tint(s.colour)};"
@@ -400,13 +423,13 @@ class Notes(QMainWindow):
     def page_item(self, p: Page, snippet: str | None = None) -> QListWidgetItem:
         marks = "".join(TAG_MARK[t] for t in p.tags)
         done, total = p.todo_counts()
-        sub = snippet if snippet is not None else (f"{done}/{total} done" if total else p.modified[:10])
+        sub = snippet if snippet is not None else (tr("{done}/{total} done", done=done, total=total) if total else p.modified[:10])
         it = QListWidgetItem(f"{p.title or 'Untitled page'}  {marks}\n{sub}")
         it.setData(Qt.UserRole, p.id)
         return it
 
     def add_section(self) -> None:
-        t, ok = QInputDialog.getText(self, "Add section", "Section name:", text="New section")
+        t, ok = QInputDialog.getText(self, tr("Add section"), tr("Section name:"), text=tr("New section"))
         if ok and t.strip():
             self.nb.add_section(t.strip())
             self.touch()
@@ -416,7 +439,7 @@ class Notes(QMainWindow):
     def rename_section(self) -> None:
         s = self.current_section()
         if s:
-            t, ok = QInputDialog.getText(self, "Rename section", "Section name:", text=s.title)
+            t, ok = QInputDialog.getText(self, tr("Rename section"), tr("Section name:"), text=s.title)
             if ok and t.strip():
                 s.title = t.strip()
                 self.sections.currentItem().setText(s.title)
@@ -428,14 +451,14 @@ class Notes(QMainWindow):
         if not s:
             return
         m = QMenu(self)
-        m.addAction("Rename\u2026", self.rename_section)
-        col = m.addMenu("Colour")
+        m.addAction(tr("Rename\u2026"), self.rename_section)
+        col = m.addMenu(tr("Colour"))
         for c in nbmod.COLOURS:
             col.addAction(swatch(c, 14), c, lambda c=c: self.set_section_colour(c))
-        m.addAction("Move up", lambda: self.move_section(-1))
-        m.addAction("Move down", lambda: self.move_section(1))
+        m.addAction(tr("Move up"), lambda: self.move_section(-1))
+        m.addAction(tr("Move down"), lambda: self.move_section(1))
         m.addSeparator()
-        m.addAction("Delete section\u2026", self.delete_section)
+        m.addAction(tr("Delete section\u2026"), self.delete_section)
         m.exec(self.sections.mapToGlobal(pos))
 
     def set_section_colour(self, c: str) -> None:
@@ -459,8 +482,8 @@ class Notes(QMainWindow):
         s = self.current_section()
         if not s:
             return
-        if confirm and QMessageBox.question(self, "Delete section",
-                                            f"Delete \u201c{s.title}\u201d and its {len(s.pages)} page(s)?") != QMessageBox.Yes:
+        if confirm and QMessageBox.question(self, tr("Delete section"),
+                                            tr("Delete “{s_title}” and its {s_pages} page(s)?", s_title=s.title, s_pages=len(s.pages))) != QMessageBox.Yes:
             return
         self.page = None
         r = self.sections.currentRow()
@@ -494,7 +517,7 @@ class Notes(QMainWindow):
         self.loading = True
         p = self.page
         self.title.setText(p.title)
-        self.edit.setHtml(p.html)
+        set_html(self.edit.document(), p.html)
         self.loading = False
         self.update_stamp()
         for k, a in self.tag_actions.items():
@@ -510,21 +533,21 @@ class Notes(QMainWindow):
                 self.stamp.setText(self.page.created)
 
     def update_tags(self) -> None:
-        self.tag_row.setText("   ".join(f"{TAG_MARK[t]} {TAGS[t]}" for t in self.page.tags) if self.page else "")
+        self.tag_row.setText("   ".join(f"{TAG_MARK[t]} {tr(TAGS[t])}" for t in self.page.tags) if self.page else "")
 
     def page_menu(self, pos) -> None:
         item = self.pages.itemAt(pos)
         if not item:
             return
         m = QMenu(self)
-        m.addAction("Delete page", self.delete_page)
-        m.addAction("Duplicate page", self.duplicate_page)
-        mv = m.addMenu("Move to section")
+        m.addAction(tr("Delete page"), self.delete_page)
+        m.addAction(tr("Duplicate page"), self.duplicate_page)
+        mv = m.addMenu(tr("Move to section"))
         for s in self.nb.sections:
             if s is not self.current_section():
                 mv.addAction(swatch(s.colour), s.title, lambda s=s: self.move_page_to(s))
-        m.addAction("Move up", lambda: self.move_page(-1))
-        m.addAction("Move down", lambda: self.move_page(1))
+        m.addAction(tr("Move up"), lambda: self.move_page(-1))
+        m.addAction(tr("Move down"), lambda: self.move_page(1))
         m.exec(self.pages.mapToGlobal(pos))
 
     def delete_page(self) -> None:
@@ -604,10 +627,10 @@ class Notes(QMainWindow):
         try:
             self.nb.save(self.path)
         except OSError as exc:
-            QMessageBox.warning(self, "Future Notes", f"Could not save {self.path}:\n{exc}")
+            QMessageBox.warning(self, tr("Future Notes"), tr("Could not save {x}:\n{exc}", x=self.path, exc=exc))
             return False
         self.dirty = False
-        self.statusBar().showMessage(f"Saved {time.strftime('%H:%M:%S')}", 3000)
+        self.statusBar().showMessage(tr("Saved {x}", x=time.strftime('%H:%M:%S')), 3000)
         return True
 
     def merge(self, bold=None, italic=None, under=None, strike=None, size=None, bg=None, fg=None) -> None:
@@ -708,7 +731,7 @@ class Notes(QMainWindow):
         self.touch(page=True)
 
     def insert_picture(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Insert picture", str(Path.home() / "Pictures"),
+        path, _ = QFileDialog.getOpenFileName(self, tr("Insert picture"), str(Path.home() / "Pictures"),
                                               "Pictures (*.png *.jpg *.jpeg *.gif *.bmp *.webp *.svg)")
         if path:
             self.insert_image_file(path)
@@ -717,7 +740,7 @@ class Notes(QMainWindow):
         data = Path(path).read_bytes()
         img = QImage()
         if not img.loadFromData(data):
-            QMessageBox.warning(self, "Future Notes", "That picture could not be read.")
+            QMessageBox.warning(self, tr("Future Notes"), tr("That picture could not be read."))
             return
         self.insert_image_data(data, Path(path).name, img.width())
 
@@ -739,10 +762,10 @@ class Notes(QMainWindow):
         c.insertBlock()
 
     def insert_table(self) -> None:
-        rows, ok = QInputDialog.getInt(self, "Insert table", "Rows:", 3, 1, 50)
+        rows, ok = QInputDialog.getInt(self, tr("Insert table"), tr("Rows:"), 3, 1, 50)
         if not ok:
             return
-        cols, ok = QInputDialog.getInt(self, "Insert table", "Columns:", 3, 1, 12)
+        cols, ok = QInputDialog.getInt(self, tr("Insert table"), tr("Columns:"), 3, 1, 12)
         if ok:
             self.table(rows, cols)
 
@@ -763,7 +786,7 @@ class Notes(QMainWindow):
             return
         if not path:
             name = (self.page.title or "Page").replace("/", "-")
-            path, _ = QFileDialog.getSaveFileName(self, "Export page", str(Path.home() / "Documents" / f"{name}.pdf"),
+            path, _ = QFileDialog.getSaveFileName(self, tr("Export page"), str(Path.home() / "Documents" / f"{name}.pdf"),
                                                   "PDF (*.pdf);;Web page (*.html);;Text (*.txt)")
         if not path:
             return
@@ -794,7 +817,7 @@ class Notes(QMainWindow):
             return
         self.flush()
         hits = self.nb.search(text, tag)
-        self.pages_cap.setText(f"  {len(hits)} RESULT(S)")
+        self.pages_cap.setText(tr("  {hits} RESULT(S)", hits=len(hits)))
         self.pages.setStyleSheet("")
         self.pages.blockSignals(True)
         self.pages.clear()
@@ -814,7 +837,7 @@ class Notes(QMainWindow):
 
     def closeEvent(self, e) -> None:
         if not self.save():
-            if QMessageBox.question(self, "Future Notes", "Close without saving?") != QMessageBox.Yes:
+            if QMessageBox.question(self, tr("Future Notes"), tr("Close without saving?")) != QMessageBox.Yes:
                 e.ignore()
                 return
         self.remember()

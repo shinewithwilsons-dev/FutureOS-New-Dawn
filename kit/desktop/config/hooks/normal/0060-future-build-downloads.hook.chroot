@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Toparma Ltd
+# FutureOS New Dawn 0.6.9: while the image is being built, pip carries on with a download that was cut off instead of stopping the
+# build. Only for the build: 9950 takes this file away again.
+set -e
+[ ! -e /etc/pip.conf ] || { echo "0060: /etc/pip.conf is already there" >&2; exit 1; }
+printf '[global]\ntimeout = 60\nretries = 10\nresume-retries = 20\n' > /etc/pip.conf
